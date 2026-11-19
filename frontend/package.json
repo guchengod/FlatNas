@@ -70,10 +70,10 @@
     "postcss": "^8.5.6",
     "prettier": "^3.10.1",
     "tailwindcss": "^4.1.17",
-    "typescript": "~5.9.0",
+    "typescript": "~5.9.3",
     "vite": "^8.3.8",
     "vite-plugin-vue-devtools": "^8.0.5",
     "vitest": "^5.1.1",
-    "vue-tsc": "^3.1.5"
+    "vue-tsc": "^3.3.14"
   }
 }

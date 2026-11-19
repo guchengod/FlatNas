@@ -4081,26 +4081,6 @@ onUnmounted(() => {
           class="flex-1 flex items-center justify-start gap-4"
           :class="{ '!justify-center order-last': isMobile }"
         >
-          <!-- Connection Status -->
-          <div
-            v-if="false"
-            class="flex items-center gap-2 opacity-80 select-none"
-            :title="store.isConnected ? '已连接到服务器' : '与服务器断开连接'"
-          >
-            <div
-              class="w-2 h-2 rounded-full transition-colors duration-300"
-              :class="
-                store.isConnected
-                  ? 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.8)]'
-                  : 'bg-red-500 animate-pulse'
-              "
-            ></div>
-            <span
-              class="text-xs font-mono font-bold"
-              :class="store.appConfig.background ? 'text-white shadow-text' : 'text-gray-500'"
-              >{{ store.isConnected ? "LIVE" : "OFFLINE" }}</span
-            >
-          </div>
 
           <div
             v-if="store.appConfig.showFooterStats"

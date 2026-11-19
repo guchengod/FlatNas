@@ -1,6 +1,6 @@
 import { ref, computed, watch } from "vue";
 import { defineStore } from "pinia";
-import { useWebSocket } from "@vueuse/core";
+import { useWebSocket, useIntervalFn } from "@vueuse/core";
 import { normalizeVersion } from "@/utils/storeHelpers";
 import type { LuckyStunData } from "@/types";
 import { useAuthStore } from "./auth";
@@ -61,7 +61,7 @@ export const useSyncStore = defineStore("sync", () => {
       immediate: false,
       heartbeat: {
         message: JSON.stringify({ type: "ping" }),
-        interval: 15000,
+        scheduler: (cb) => useIntervalFn(cb, 15000, { immediate: false }),
         pongTimeout: 8000,
       },
       onConnected: (ws) => {

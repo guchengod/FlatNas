@@ -2,7 +2,7 @@ import { ref, computed, watch } from "vue";
 import { defineStore } from "pinia";
 import { useWebSocket, useIntervalFn } from "@vueuse/core";
 import { normalizeVersion } from "@/utils/storeHelpers";
-import type { LuckyStunData } from "@/types";
+import type { LuckyStunData, WidgetConfig, NavGroup, RssFeed, RssCategory } from "@/types";
 import { useAuthStore } from "./auth";
 import { useWidgetsStore } from "./widgets";
 import { useGroupsStore } from "./groups";
@@ -180,17 +180,17 @@ export const useSyncStore = defineStore("sync", () => {
 
   const detectHasNonPublicLayout = (): boolean => {
     const widgets = widgetsStore.widgets;
-    const hasNonPublicWidget = widgets.some((w: any) => w.isPublic !== true);
+    const hasNonPublicWidget = widgets.some((w) => w.isPublic !== true);
     const groups = groupsStore.groups;
-    const hasNonPublicGroup = (groups || []).some((g: any) => g.isPublic !== true);
+    const hasNonPublicGroup = (groups || []).some((g) => g.isPublic !== true);
     return hasNonPublicWidget || hasNonPublicGroup;
   };
 
   const detectResponseRole = (data: Record<string, unknown>): "auth" | "guest" => {
     if (data.username && data.version !== undefined) return "auth";
     if (Array.isArray(data.widgets)) {
-      const allPublic = (data.widgets as any[]).every((w: any) => w.isPublic === true);
-      if (allPublic && (data.widgets as any[]).length > 0) return "guest";
+      const allPublic = (data.widgets as WidgetConfig[]).every((w) => w.isPublic === true);
+      if (allPublic && (data.widgets as WidgetConfig[]).length > 0) return "guest";
     }
     return "auth";
   };
@@ -282,10 +282,10 @@ export const useSyncStore = defineStore("sync", () => {
     syncUsernameFromServer(data, responseRole);
     if (typeof data.version !== "undefined") dataVersion.value = normalizeVersion(data.version);
 
-    if (data.groups) groupsStore.groups = data.groups as any;
+    if (data.groups) groupsStore.groups = data.groups as NavGroup[];
     else groupsStore.groups = [];
 
-    const normalizedWidgets = widgetsStore.normalizeIncomingWidgets(data.widgets as any, auth.isLogged);
+    const normalizedWidgets = widgetsStore.normalizeIncomingWidgets(data.widgets as WidgetConfig[], auth.isLogged);
     widgetsStore.applyServerWidgets(normalizedWidgets, auth.isLogged, widgetsStore.layoutEditInProgress);
 
     if (data.appConfig) {
@@ -338,8 +338,8 @@ export const useSyncStore = defineStore("sync", () => {
     if (typeof configStore.appConfig.widgetAreaRows !== "number") {
       configStore.appConfig.widgetAreaRows = typeof configStore.appConfig.widgetAreaSize === "number" ? configStore.appConfig.widgetAreaSize : 4;
     }
-    if (data.rssFeeds) rssFeeds.value = data.rssFeeds as any;
-    if (data.rssCategories) rssCategories.value = data.rssCategories as any;
+    if (data.rssFeeds) rssFeeds.value = data.rssFeeds as RssFeed[];
+    if (data.rssCategories) rssCategories.value = data.rssCategories as RssCategory[];
 
     // Update dual state tree role tracking
     activeStateRole = responseRole;
@@ -387,13 +387,13 @@ export const useSyncStore = defineStore("sync", () => {
         body: JSON.stringify({ ids: changedIds }),
       });
       if (!res.ok) throw new Error(`Batch fetch failed: ${res.status}`);
-      const result = await res.json() as { success?: boolean; widgets?: any[] };
+      const result = await res.json() as { success?: boolean; widgets?: WidgetConfig[] };
       if (!result.success || !Array.isArray(result.widgets)) throw new Error("Invalid batch response");
 
       isApplyingServerData = true;
       // 合并变化的 widget
       for (const sw of result.widgets) {
-        const idx = widgetsStore.widgets.findIndex((x: any) => x.id === sw.id);
+        const idx = widgetsStore.widgets.findIndex((x) => x.id === sw.id);
         if (idx >= 0) {
           widgetsStore.widgets[idx] = { ...widgetsStore.widgets[idx], ...sw };
         } else {
@@ -403,7 +403,7 @@ export const useSyncStore = defineStore("sync", () => {
       // 删除已移除的 widget
       if (deletedIds.length > 0) {
         const delSet = new Set(deletedIds);
-        widgetsStore.widgets = widgetsStore.widgets.filter((w: any) => !delSet.has(w.id));
+        widgetsStore.widgets = widgetsStore.widgets.filter((w) => !delSet.has(w.id));
       }
       isApplyingServerData = false;
       cacheStore.saveToCache(buildCacheSnapshot({}));

@@ -59,7 +59,8 @@ const saveCity = async () => {
     if (props.widget) {
       const newCity = customCityInput.value.trim();
       const newData = { ...(props.widget.data || {}), city: newCity };
-      props.widget.data = newData;
+      const storeWidget = store.widgets.find((w) => w.id === props.widget.id);
+      if (storeWidget) storeWidget.data = newData;
       if (newCity) {
         weather.value = { ...weather.value, city: newCity };
       }

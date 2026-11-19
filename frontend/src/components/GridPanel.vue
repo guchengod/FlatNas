@@ -2450,7 +2450,7 @@ const checkMove = () => {
   return true;
 };
 
-const onGroupDragEnd = (evt: any) => {
+const onGroupDragEnd = (evt: { oldIndex?: number; newIndex?: number }) => {
   const oldIndex = evt.oldIndex as number;
   const newIndex = evt.newIndex as number;
   if (oldIndex !== newIndex) {

@@ -1,5 +1,6 @@
 import { ref, computed, onMounted, onUnmounted, watch } from "vue";
 import type { WidgetConfig } from "@/types";
+import type { IpResponse } from "@/utils/weather";
 import { useMainStore } from "@/stores/main";
 import {
   isValidCity,
@@ -57,7 +58,7 @@ export function useWeather(opts: UseWeatherOptions) {
 
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  const fetchIpWithRetry = async (attempts = 2): Promise<any> => {
+  const fetchIpWithRetry = async (attempts = 2): Promise<IpResponse> => {
     let lastError: unknown;
     for (let i = 0; i < attempts; i += 1) {
       try {
@@ -85,7 +86,7 @@ export function useWeather(opts: UseWeatherOptions) {
     return Date.now() - timestamp < duration;
   };
 
-  const resolveCity = async (): Promise<{ city: string; source: string }> => {
+  const resolveCity = async (): Promise<{ city: string; source: "auto" | "manual" | "cache" | "fallback" }> => {
     let city = "Shanghai";
     let source: "auto" | "manual" | "cache" | "fallback" = "auto";
 
@@ -160,7 +161,7 @@ export function useWeather(opts: UseWeatherOptions) {
     try {
       const resolved = await resolveCity();
       city = resolved.city;
-      source = resolved.source as any;
+      source = resolved.source;
     } catch (e) {
       console.warn("[useWeather] City resolution failed, using fallback", e);
       city = "Shanghai";

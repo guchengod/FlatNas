@@ -1,6 +1,6 @@
 import { ref, watch } from "vue";
 import { defineStore } from "pinia";
-import pako from "pako";
+import { gzip } from "pako";
 import * as offlineQueue from "@/utils/offlineQueue";
 import {
   stripWidgetUiState,
@@ -108,7 +108,7 @@ export const useSaveStore = defineStore("save", () => {
         if (json === lastSavedJson) return "no_change";
 
         cacheStore.saveToCache(body);
-        const compressed = pako.gzip(json);
+        const compressed = gzip(json);
 
         const getSaveTimeout = () => {
           if (configStore.effectiveIsLan) return 15000;
@@ -404,7 +404,7 @@ export const useSaveStore = defineStore("save", () => {
     offlineQueueConflictState.value.show = false;
     const body = latestItem.data as Record<string, unknown>;
     const json = JSON.stringify(body);
-    const compressed = pako.gzip(json);
+    const compressed = gzip(json);
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 120000);
@@ -438,7 +438,7 @@ export const useSaveStore = defineStore("save", () => {
       fetchVersionOnly,
       async (data) => {
         try {
-          const compressed = pako.gzip(JSON.stringify(data));
+          const compressed = gzip(JSON.stringify(data));
           const c = new AbortController();
           const t = setTimeout(() => c.abort(), 5000);
           const res = await fetch("/api/save", { method: "POST", headers: { ...getHeaders(), "Content-Encoding": "gzip" }, body: compressed, signal: c.signal }).finally(() => clearTimeout(t));

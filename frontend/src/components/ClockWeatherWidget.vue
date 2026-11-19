@@ -8,7 +8,6 @@ import OverlayMotion from "@/components/base/OverlayMotion.vue";
 
 const props = defineProps<{ widget: WidgetConfig }>();
 const store = useMainStore();
-const debugCity = ref("");
 const showDebugBadge = import.meta.env.DEV;
 
 const cityData = ref<Record<string, string[]> | null>(null);

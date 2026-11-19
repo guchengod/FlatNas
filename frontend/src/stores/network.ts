@@ -287,12 +287,6 @@ export const useNetworkStore = defineStore("network", () => {
   const globalDrag = ref({ active: false, isFiles: false, point: { x: 0, y: 0 }, depth: 0, scope: "" });
   let globalDragBound = false;
 
-  const resetGlobalDrag = () => {
-    globalDrag.value.active = false;
-    globalDrag.value.isFiles = false;
-    globalDrag.value.depth = 0;
-    globalDrag.value.scope = "";
-  };
 
   const isFilesDragEvent = (e: DragEvent) => {
     const types = Array.from(e.dataTransfer?.types || []);

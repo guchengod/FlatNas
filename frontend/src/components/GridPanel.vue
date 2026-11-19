@@ -2558,20 +2558,6 @@ const displayIp = computed(() => {
   return "加载中...";
 });
 
-const isIpv6 = computed(() => {
-  const ip = String(displayIp.value || "");
-  return ip.includes(":");
-});
-
-const ipTypeLabel = computed(() => {
-  if (!hasWanIp.value && hasLanIp.value) return "内网 IP";
-  return isIpv6.value ? "IPv6" : "外网 IP";
-});
-
-const showClientIp = computed(() => {
-  if (!ipInfo.value.clientIp) return false;
-  return ipInfo.value.clientIp !== ipInfo.value.wanIp;
-});
 
 const copiedToast = ref("");
 let copiedToastTimer: number | null = null;

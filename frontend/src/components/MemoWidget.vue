@@ -936,12 +936,11 @@ watch(
 );
 
 // Socket 监听已迁移到 store
-let memoSocketBound = false;
 const bindMemoSocketListeners = () => {
-  memoSocketBound = true;
+  // Socket 监听已迁移到 store，保留空实现以兼容调用点
 };
 const unbindMemoSocketListeners = () => {
-  memoSocketBound = false;
+  // Socket 监听已迁移到 store，保留空实现以兼容调用点
 };
 
 watch(

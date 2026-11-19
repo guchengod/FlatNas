@@ -299,7 +299,6 @@ const toLinkifiedParts = (raw: string): LinkifiedPart[] => {
   return parts.length ? parts : [{ kind: "text", text }];
 };
 
-const fileKeyFor = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
 
 const handleScrollIsolation = (e: WheelEvent) => {
   const el = e.currentTarget as HTMLDivElement;
@@ -646,7 +645,7 @@ const uploadQueueItem = async (q: UploadQueueItem) => {
   q.error = undefined;
 
   const uploader = new ChunkedUploader(store.getHeaders, {
-    onProgress: (bytesUploaded, totalBytes, uploadedChunks, totalChunks) => {
+    onProgress: (bytesUploaded, totalBytes, _uploadedChunks, _totalChunks) => {
       q.progress = Math.max(0, Math.min(1, bytesUploaded / totalBytes));
     },
     onComplete: async (result) => {

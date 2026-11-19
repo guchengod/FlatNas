@@ -9,12 +9,10 @@ import {
   stripForceNetworkMode,
   normalizeVersion,
 } from "@/utils/storeHelpers";
-import type { AppConfig, WidgetConfig, NavGroup, RssFeed, RssCategory } from "@/types";
+import type { AppConfig, WidgetConfig, RssFeed, RssCategory } from "@/types";
 
 const CACHE_KEY = "flat-nas-data-cache";
 const CACHE_WRITE_GUARD_MS = 15000;
-const SERVER_SNAPSHOT_RETRY_COUNT = 3;
-const SERVER_SNAPSHOT_RETRY_DELAY_MS = 1000;
 const SERVER_SNAPSHOT_TIMEOUT_MS = 60000;
 
 export const useCacheStore = defineStore("cache", () => {
@@ -146,7 +144,7 @@ export const useCacheStore = defineStore("cache", () => {
   const loadServerSnapshot = async (
     handleDataUpdate: (data: Record<string, unknown>) => void,
     updateLayout: () => void,
-    markDirty: () => void,
+    _markDirty: () => void,
   ) => {
     if (isLoadingSnapshot) return;
     isLoadingSnapshot = true;

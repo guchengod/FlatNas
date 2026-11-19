@@ -17,7 +17,7 @@ describe('GroupSelector', () => {
           createTestingPinia({
             createSpy: vi.fn,
             initialState: {
-              main: {
+              groups: {
                 groups: [
                   { id: 'group-1', title: 'Group 1', items: [] },
                   { id: 'group-2', title: 'Group 2', items: [] },

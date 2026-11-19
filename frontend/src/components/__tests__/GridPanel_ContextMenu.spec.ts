@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, VueWrapper } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import GridPanel from '../GridPanel.vue';
 import { createTestingPinia } from '@pinia/testing';
 
@@ -36,13 +37,14 @@ vi.mock('../utils/gridLayout', () => ({
 }));
 vi.mock('@/utils/network', () => ({
   isInternalNetwork: () => false,
-  getNetworkConfig: () => ({})
+  getNetworkConfig: () => ({}),
+  computeEffectiveNetworkMode: () => ({ isLan: false, mode: 'wan', source: 'mock' })
 }));
 
 describe('GridPanel Context Menu', () => {
   let wrapper: VueWrapper;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
 
     wrapper = mount(GridPanel, {
@@ -51,8 +53,7 @@ describe('GridPanel Context Menu', () => {
           createTestingPinia({
             createSpy: () => vi.fn().mockResolvedValue(undefined),
             initialState: {
-              main: {
-                isLogged: true,
+              widgets: {
                 widgets: [
                   {
                     id: 'div-card-1',
@@ -63,6 +64,9 @@ describe('GridPanel Context Menu', () => {
                     isPublic: true
                   }
                 ],
+              },
+              main: {
+                isLogged: true,
                 groups: [],
                 appConfig: {}
               }
@@ -70,6 +74,7 @@ describe('GridPanel Context Menu', () => {
           })
         ],
         stubs: {
+          teleport: true,
           ClockWidget: true,
           SimpleWeatherWidget: true,
           CalendarWidget: true,
@@ -101,8 +106,10 @@ describe('GridPanel Context Menu', () => {
         }
       }
     });
+    await nextTick();
     // store = useMainStore();
   });
+
 
   it('renders div-card widget correctly', () => {
     const divCard = wrapper.find('.div-card-click-target');

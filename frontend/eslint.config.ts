@@ -20,10 +20,18 @@ export default defineConfigWithVueTs(
         },
       ],
       '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrorsIgnorePattern: '^_',
+        },
+      ],
     },
   },
 
-  globalIgnores(['**/dist/**', '**/dist-ssr/**', '**/coverage/**', '**/*.cjs']),
+  globalIgnores(['**/dist/**', '**/dist-ssr/**', '**/coverage/**', '**/tmp/**', '**/*.cjs']),
 
   pluginVue.configs['flat/essential'],
   vueTsConfigs.recommended,

@@ -1,7 +1,8 @@
-import { ref, watch } from "vue";
+import { ref } from "vue";
 import { defineStore } from "pinia";
 import { gzip } from "pako";
 import * as offlineQueue from "@/utils/offlineQueue";
+import type { WidgetConfig } from "@/types";
 import {
   stripWidgetUiState,
   stripForceNetworkMode,
@@ -14,7 +15,6 @@ import { useWidgetsStore } from "./widgets";
 import { useGroupsStore } from "./groups";
 import { useConfigStore } from "./config";
 import { useCacheStore } from "./cache";
-import { useNetworkStore } from "./network";
 
 export const useSaveStore = defineStore("save", () => {
   const auth = useAuthStore();
@@ -22,7 +22,6 @@ export const useSaveStore = defineStore("save", () => {
   const groupsStore = useGroupsStore();
   const configStore = useConfigStore();
   const cacheStore = useCacheStore();
-  const networkStore = useNetworkStore();
 
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
   const isSaving = ref(false);
@@ -186,10 +185,10 @@ export const useSaveStore = defineStore("save", () => {
             // Per-widget LWW 合并：差异仅在个别 widget data 时静默合并
             try {
               const rd = await (await fetch("/api/data", { headers: cacheStore.getHeaders() })).json();
-              const serverWidgets = (rd.widgets || []) as any[];
-              const localWidgets = widgetsStore.widgets as any[];
-              const serverMap = new Map(serverWidgets.map((w: any) => [w.id, w]));
-              const localMap = new Map(localWidgets.map((w: any) => [w.id, w]));
+              const serverWidgets = (rd.widgets || []) as WidgetConfig[];
+              const localWidgets = widgetsStore.widgets as WidgetConfig[];
+              const serverMap = new Map(serverWidgets.map((w: WidgetConfig) => [w.id, w]));
+              const localMap = new Map(localWidgets.map((w: WidgetConfig) => [w.id, w]));
 
               let canAutoMerge = true;
               const mergedWidgets = [...localWidgets];
@@ -203,8 +202,8 @@ export const useSaveStore = defineStore("save", () => {
                   // data 不同 → 检查本端是否修改过
                   let localModified = false;
                   try {
-                    const lastSaved = JSON.parse(lastSavedJson || "{}") as { widgets?: any[] };
-                    const lastSavedW = (lastSaved.widgets || []).find((w: any) => w.id === id);
+                    const lastSaved = JSON.parse(lastSavedJson || "{}") as { widgets?: WidgetConfig[] };
+                    const lastSavedW = (lastSaved.widgets || []).find((w: WidgetConfig) => w.id === id);
                     if (lastSavedW && stableStringify(lastSavedW.data) !== stableStringify(lw.data)) {
                       localModified = true;
                     }
@@ -214,7 +213,7 @@ export const useSaveStore = defineStore("save", () => {
                     break;
                   }
                   // 本端未修改，采用服务端
-                  const idx = mergedWidgets.findIndex((w: any) => w.id === id);
+                  const idx = mergedWidgets.findIndex((w: WidgetConfig) => w.id === id);
                   if (idx >= 0) mergedWidgets[idx] = sw;
                 }
               }
@@ -226,8 +225,8 @@ export const useSaveStore = defineStore("save", () => {
                     // 检查本端是否修改过该 widget
                     let localModified = false;
                     try {
-                      const lastSaved = JSON.parse(lastSavedJson || "{}") as { widgets?: any[] };
-                      const lastSavedW = (lastSaved.widgets || []).find((w: any) => w.id === id);
+                      const lastSaved = JSON.parse(lastSavedJson || "{}") as { widgets?: WidgetConfig[] };
+                      const lastSavedW = (lastSaved.widgets || []).find((w: WidgetConfig) => w.id === id);
                       if (!lastSavedW || stableStringify(lastSavedW.data) !== stableStringify(lw.data)) {
                         localModified = true;
                       }
@@ -237,7 +236,7 @@ export const useSaveStore = defineStore("save", () => {
                       break;
                     }
                     // 本端未修改，服务端已删除 → 从合并结果中移除
-                    const idx = mergedWidgets.findIndex((w: any) => w.id === id);
+                    const idx = mergedWidgets.findIndex((w: WidgetConfig) => w.id === id);
                     if (idx >= 0) mergedWidgets.splice(idx, 1);
                   }
                 }
@@ -247,7 +246,7 @@ export const useSaveStore = defineStore("save", () => {
                 // 自动合并成功，用合并后的数据重新保存
                 const mergedBody: Record<string, unknown> = {
                   ...body,
-                  widgets: mergedWidgets.map((w: any) => stripWidgetUiState(w)),
+                  widgets: mergedWidgets.map((w: WidgetConfig) => stripWidgetUiState(w)),
                   groups: rd.groups || body.groups,
                   version: v,
                 };

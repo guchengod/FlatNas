@@ -1,6 +1,7 @@
 {
   "title": "Settings",
   "tabs": {
+    "mcp": "MCP Server",
     "style": "Appearance",
     "widgets": "Single-Open Widgets",
     "universalWindow": "Multi-Open Widgets",

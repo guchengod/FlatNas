@@ -1,6 +1,7 @@
 {
   "title": "Einstellungen",
   "tabs": {
+    "mcp": "MCP-Dienst",
     "style": "Erscheinungsbild & Layout",
     "widgets": "Einzelne Widgets",
     "universalWindow": "Mehrere Widgets",

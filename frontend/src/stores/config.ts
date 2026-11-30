@@ -162,6 +162,17 @@ export const useConfigStore = defineStore("config", () => {
     authMode: "single",
     enableDocker: false,
     dockerHost: "",
+    mcp: {
+      enabled: false,
+      authMode: "token",
+      readOnly: true,
+      allowDestructive: false,
+      allowedOrigins: [],
+      rateLimitPerMinute: 60,
+      iconLookupsPerMinute: 20,
+      defaultTokenTtlDays: 90,
+      maxResults: 100,
+    },
   });
 
   const lockServerSync = () => {

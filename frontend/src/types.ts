@@ -189,10 +189,34 @@ export interface AppConfig {
   locale?: string;
 }
 
+export interface MCPConfig {
+  enabled: boolean;
+  authMode: "token" | "jwt";
+  readOnly: boolean;
+  allowDestructive: boolean;
+  allowedOrigins: string[];
+  rateLimitPerMinute: number;
+  iconLookupsPerMinute: number;
+  defaultTokenTtlDays: number;
+  maxResults: number;
+}
+
+export interface MCPTokenMeta {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  createdAt: number;
+  expiresAt: number;
+  lastUsedAt?: number;
+  revokedAt?: number;
+}
+
 export interface SystemConfig {
   authMode: "single" | "multi";
   enableDocker: boolean;
   dockerHost?: string;
+  mcp?: MCPConfig;
 }
 
 export interface WidgetConfig {

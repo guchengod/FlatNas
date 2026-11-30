@@ -62,6 +62,17 @@ var (
 	sysConfigCacheMod time.Time
 )
 
+func normalizeSystemConfigMCP(cfg models.SystemConfig) models.SystemConfig {
+	if cfg.MCP == nil {
+		defaults := models.DefaultMCPConfig()
+		cfg.MCP = &defaults
+		return cfg
+	}
+	normalized := models.NormalizeMCPConfig(*cfg.MCP)
+	cfg.MCP = &normalized
+	return cfg
+}
+
 func getCachedSystemConfig() models.SystemConfig {
 	info, err := os.Stat(config.SystemConfigFile)
 	if err != nil {
@@ -71,7 +82,7 @@ func getCachedSystemConfig() models.SystemConfig {
 	if sysConfigCacheMod.Equal(info.ModTime()) {
 		cached := sysConfigCache
 		sysConfigCacheMu.RUnlock()
-		return cached
+		return normalizeSystemConfigMCP(cached)
 	}
 	sysConfigCacheMu.RUnlock()
 	return loadSystemConfigFromDisk()
@@ -82,6 +93,7 @@ func loadSystemConfigFromDisk() models.SystemConfig {
 	if err := utils.ReadJSON(config.SystemConfigFile, &cfg); err != nil {
 		return cfg
 	}
+	cfg = normalizeSystemConfigMCP(cfg)
 	info, err := os.Stat(config.SystemConfigFile)
 	if err == nil {
 		sysConfigCacheMu.Lock()
@@ -1156,6 +1168,13 @@ func ResetData(c *gin.Context) {
 
 func GetSystemConfig(c *gin.Context) {
 	sysConfig := getCachedSystemConfig()
+	if sysConfig.MCP == nil {
+		defaults := models.DefaultMCPConfig()
+		sysConfig.MCP = &defaults
+	} else {
+		normalized := models.NormalizeMCPConfig(*sysConfig.MCP)
+		sysConfig.MCP = &normalized
+	}
 	c.JSON(http.StatusOK, sysConfig)
 }
 
@@ -1175,6 +1194,18 @@ func UpdateSystemConfig(c *gin.Context) {
 	sysConfig := getCachedSystemConfig()
 	oldAuthMode := sysConfig.AuthMode
 
+	if _, hasMCPConfig := payload["mcp"]; hasMCPConfig {
+		password, _ := payload["password"].(string)
+		if strings.TrimSpace(password) == "" {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "password_required"})
+			return
+		}
+		if err := verifyAdminPassword(username, password, sysConfig); err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "password incorrect"})
+			return
+		}
+	}
+
 	if v, ok := payload["authMode"].(string); ok {
 		if v != "single" && v != "multi" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid authMode"})
@@ -1188,6 +1219,29 @@ func UpdateSystemConfig(c *gin.Context) {
 	}
 	if v, ok := payload["dockerHost"].(string); ok {
 		sysConfig.DockerHost = v
+	}
+
+	if sysConfig.MCP == nil {
+		defaults := models.DefaultMCPConfig()
+		sysConfig.MCP = &defaults
+	}
+	if rawMCP, ok := payload["mcp"]; ok && rawMCP != nil {
+		encoded, err := json.Marshal(rawMCP)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid mcp config"})
+			return
+		}
+		var next models.MCPConfig
+		if err := json.Unmarshal(encoded, &next); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid mcp config"})
+			return
+		}
+		next = models.NormalizeMCPConfig(next)
+		if err := models.ValidateMCPConfig(next); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		sysConfig.MCP = &next
 	}
 
 	if sysConfig.AuthMode != oldAuthMode {

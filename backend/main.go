@@ -3,6 +3,7 @@ package main
 import (
 	"flatnasgo-backend/config"
 	"flatnasgo-backend/handlers"
+	"flatnasgo-backend/mcp"
 	"flatnasgo-backend/middleware"
 	"flatnasgo-backend/ws"
 	"fmt"
@@ -97,7 +98,6 @@ func trimBasePath(basePath, reqPath string) string {
 	}
 	return reqPath
 }
-
 
 func main() {
 	fmt.Println("Backend process started")
@@ -402,6 +402,8 @@ func main() {
 			authorized.POST("/config-versions/restore", handlers.RestoreConfigVersion)
 			authorized.DELETE("/config-versions/:id", handlers.DeleteConfigVersion)
 		}
+
+		mcp.NewServer().RegisterRoutes(api, authorized)
 	}
 
 	port := os.Getenv("PORT")

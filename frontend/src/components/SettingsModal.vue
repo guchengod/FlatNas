@@ -14,6 +14,7 @@ import SystemStatusWidget from "./SystemStatusWidget.vue";
 import RssSettings from "./RssSettings.vue";
 import SearchSettings from "./SearchSettings.vue";
 import ScriptManager from "./ScriptManager.vue";
+import McpSettingsPanel from "./settings/McpSettingsPanel.vue";
 import OverlayMotion from "@/components/base/OverlayMotion.vue";
 import { DEFAULT_NETWORK_RULES, NETWORK_PRESET_RULES } from "@/utils/network";
 import { createDefaultWidgetList } from "@/utils/widgetUtils";
@@ -1974,6 +1975,18 @@ watch(activeTab, (val) => {
             {{ $t('settings.tabs.account') }}
           </button>
           <button
+            v-if="store.isLogged"
+            @click="activeTab = 'mcp'"
+            :class="
+              activeTab === 'mcp'
+                ? 'selected-outline text-gray-900'
+                : 'border border-transparent text-gray-600 hover:bg-gray-50'
+            "
+            class="whitespace-nowrap md:whitespace-normal w-auto md:w-full shrink-0 text-left px-3 py-1.5 rounded-lg text-sm transition-colors"
+          >
+            {{ $t('settings.tabs.mcp') }}
+          </button>
+          <button
             @click="activeTab = 'network'"
             :class="[
               'px-3 py-1.5 text-sm transition-colors text-left flex items-center gap-1.5',
@@ -3652,6 +3665,10 @@ watch(activeTab, (val) => {
                 </div>
               </div>
             </template>
+          </div>
+
+          <div v-if="activeTab === 'mcp'" class="p-4 space-y-4">
+            <McpSettingsPanel :has-admin-access="hasAdminAccess" />
           </div>
 
           <div v-if="activeTab === 'network'" class="p-4 space-y-4">

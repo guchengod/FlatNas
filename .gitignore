@@ -164,3 +164,9 @@ docs/
 .qodo
 gui-test-screenshots
 LOG.md
+
+# Agent config (local, not shared)
+AGENTS.md
+
+# Local build/deploy artifacts (release tarballs, compiled binaries)
+.deploy/

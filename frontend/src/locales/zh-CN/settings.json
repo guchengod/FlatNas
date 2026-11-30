@@ -1,6 +1,7 @@
 {
   "title": "设置",
   "tabs": {
+    "mcp": "MCP 服务",
     "style": "外观布局",
     "widgets": "单开组件",
     "universalWindow": "多开组件",

@@ -3491,7 +3491,11 @@ onUnmounted(() => {
             <ClockWeatherWidget v-else-if="widget.type === 'clockweather'" :widget="widget" />
             <AmapWeatherWidget v-else-if="widget.type === 'amap-weather'" :widget="widget" />
             <RssWidget v-else-if="widget.type === 'rss'" :widget="widget" />
-            <DockerWidget v-else-if="widget.type === 'docker'" :widget="widget" />
+            <DockerWidget
+              v-else-if="widget.type === 'docker'"
+              :widget="widget"
+              variant="caps"
+            />
             <SystemStatusWidget v-else-if="widget.type === 'system-status'" :widget="widget" />
             <CustomCssWidget v-else-if="widget.type === 'custom-css'" :widget="widget" />
             <FileTransferWidget v-else-if="widget.type === 'file-transfer'" :widget="widget" />

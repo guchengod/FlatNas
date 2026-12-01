@@ -2854,241 +2854,215 @@ watch(activeTab, (val) => {
             </div>
           </div>
 
-          <div v-if="activeTab === 'docker'" class="space-y-4">
-            <div class="flex items-center justify-between mb-4 mr-8">
-              <h4 class="text-base font-bold text-gray-900 border-l-4 border-gray-900 pl-3">
-                Docker 管理 (内测中)
-              </h4>
-              <div
-                v-if="dockerWidget || isDockerSystemEnabled"
-                class="flex items-center gap-3 text-xs mr-[10px]"
-              >
+          <div v-if="activeTab === 'docker'" class="docker-settings">
+            <header class="ds-head">
+              <div>
+                <h3>Docker 管理</h3>
+                <p>系统连接、组件显示与升级策略 · 内测中</p>
+              </div>
+              <div class="ds-head-actions">
                 <button
-                  @click="exportDockerLogs"
+                  type="button"
+                  class="ds-text-btn"
                   :disabled="isExportingDockerLogs || !isDockerSystemEnabled"
-                  class="text-gray-900 px-3 py-1 rounded-lg transition-colors font-bold disabled:opacity-60 glass-chip selectable-outline"
+                  @click="exportDockerLogs"
                 >
                   {{ isExportingDockerLogs ? "导出中" : "导出日志" }}
                 </button>
                 <button
-                  @click="checkDockerConnection"
+                  type="button"
+                  class="ds-primary-btn"
                   :disabled="!isDockerSystemEnabled || isUpdatingDockerSystem"
-                  class="text-gray-900 px-3 py-1 rounded-lg transition-colors font-bold disabled:opacity-50 glass-chip selectable-outline"
+                  @click="checkDockerConnection"
                 >
                   测试连接
                 </button>
               </div>
+            </header>
+
+            <div
+              class="ds-connection"
+              :class="isDockerSystemEnabled ? 'is-on' : 'is-off'"
+            >
+              <span class="ds-dot" aria-hidden="true"></span>
+              <div>
+                <strong>
+                  {{
+                    isDockerSystemEnabled
+                      ? $t('settings.sections.dockerEnabledDesc')
+                      : $t('settings.sections.dockerDisabledDesc')
+                  }}
+                </strong>
+                <p>
+                  “Docker 服务”是系统级总开关，“显示 Docker 组件”只影响首页卡片显示，“模拟数据”只影响组件展示数据来源。
+                </p>
+                <p v-if="!hasAdminAccess">{{ $t('settings.sections.dockerNote2') }}</p>
+              </div>
             </div>
 
-            <div class="space-y-3 mb-6 pb-6 border-b border-gray-100">
-              <div class="flex items-center justify-between">
-                <div>
-                  <div class="text-sm font-bold text-gray-900">{{ $t('settings.sections.dockerService') }}</div>
-                  <p class="mt-1 text-xs text-gray-500">
-                    {{ $t('settings.sections.dockerServiceDesc', { windowsSocket: 'npipe:////./pipe/docker_engine', linuxSocket: 'unix:///var/run/docker.sock' }) }}
+            <section class="ds-group">
+              <h4>{{ $t('settings.sections.dockerService') }}</h4>
+              <div class="ds-row">
+                <div class="ds-copy">
+                  <strong>系统级总开关</strong>
+                  <p>
+                    {{
+                      $t('settings.sections.dockerServiceDesc', {
+                        windowsSocket: 'npipe:////./pipe/docker_engine',
+                        linuxSocket: 'unix:///var/run/docker.sock',
+                      })
+                    }}
                   </p>
                 </div>
-                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                <label class="ds-switch">
                   <input
                     type="checkbox"
                     :checked="isDockerSystemEnabled"
                     :disabled="isUpdatingDockerSystem || !hasAdminAccess"
                     :aria-label="$t('settings.extraSections.dockerServiceAriaLabel')"
                     @change="(e) => toggleDockerSystemEnabled((e.target as HTMLInputElement).checked)"
-                    class="sr-only peer"
                   />
-                  <div
-                    class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white peer-disabled:opacity-50 after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-green-500 shrink-0"
-                  ></div>
-                  <span class="text-sm text-gray-700 ml-3 whitespace-nowrap">
-                    {{ isUpdatingDockerSystem ? $t('settings.sections.switching') : isDockerSystemEnabled ? $t('settings.sections.enabled') : $t('settings.sections.disabled') }}
+                  <span class="ds-switch-track" aria-hidden="true"></span>
+                  <span class="ds-switch-label">
+                    {{
+                      isUpdatingDockerSystem
+                        ? $t('settings.sections.switching')
+                        : isDockerSystemEnabled
+                          ? $t('settings.sections.enabled')
+                          : $t('settings.sections.disabled')
+                    }}
                   </span>
                 </label>
               </div>
+            </section>
 
-              <div
-                class="rounded-xl border px-3 py-2 text-xs"
-                :class="
-                  isDockerSystemEnabled
-                    ? 'border-emerald-200 bg-emerald-50/70 text-emerald-700'
-                    : 'border-amber-200 bg-amber-50/70 text-amber-700'
-                "
-              >
-                <p>
-                  {{
-                    isDockerSystemEnabled
-                      ? $t('settings.sections.dockerEnabledDesc')
-                      : $t('settings.sections.dockerDisabledDesc')
-                  }}
-                </p>
-                <p class="mt-1 text-[11px] opacity-80">
-                  “Docker 服务”是系统级总开关，“显示 Docker 组件”只影响首页卡片显示，“模拟数据”只影响组件展示数据来源。
-                </p>
-                <p v-if="!hasAdminAccess" class="mt-1 text-[11px] opacity-80">
-                  {{ $t('settings.sections.dockerNote2') }}
-                </p>
+            <section class="ds-group">
+              <h4>{{ $t('settings.sections.hostStatusWidget') }}</h4>
+              <div class="ds-row">
+                <div class="ds-copy">
+                  <strong>宿主机状态组件</strong>
+                  <p>在首页显示本机 CPU、内存与网络概览。与 Docker 服务独立配置。</p>
+                </div>
+                <label class="ds-switch">
+                  <input
+                    type="checkbox"
+                    :checked="systemStatusWidget?.enable"
+                    :aria-label="$t('settings.sections.enabled')"
+                    @change="
+                      (e) => {
+                        if ((e.target as HTMLInputElement).checked) enableSystemStatusWidget();
+                        else if (systemStatusWidget) {
+                          systemStatusWidget.enable = false;
+                          store.markDirty();
+                        }
+                      }
+                    "
+                  />
+                  <span class="ds-switch-track" aria-hidden="true"></span>
+                  <span class="ds-switch-label">{{ $t('settings.sections.enabled') }}</span>
+                </label>
               </div>
-            </div>
 
-            <!-- Host Status Widget Section -->
-            <div class="space-y-3 mb-6 pb-6 border-b border-gray-100">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-bold text-gray-900">{{ $t('settings.sections.hostStatusWidget') }}</span>
-                <div class="flex items-center gap-4">
-                  <div
-                    v-if="systemStatusWidget && systemStatusWidget.enable"
-                    class="flex items-center gap-2 animate-fade-in"
-                  >
-                    <div class="flex items-center gap-2">
-                      <span class="text-xs text-gray-700 font-medium">{{ $t('settings.sections.publicAccessLabel') }}</span>
-                      <label class="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          v-model="systemStatusWidget.isPublic"
-                          class="sr-only peer"
-                        />
-                        <div
-                          class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-500"
-                        ></div>
-                      </label>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <span class="text-xs text-gray-700 font-medium">{{ $t('settings.sections.mobileDisplay') }}</span>
-                      <label class="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          :checked="!systemStatusWidget.hideOnMobile"
-                          @change="onMobileSystemStatusDisplayChange"
-                          class="sr-only peer"
-                        />
-                        <div
-                          class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-orange-500"
-                        ></div>
-                      </label>
-                    </div>
-                  </div>
-                  <label class="relative inline-flex items-center cursor-pointer">
+              <div v-if="systemStatusWidget && systemStatusWidget.enable" class="ds-subgrid">
+                <div class="ds-inline">
+                  <span>{{ $t('settings.sections.publicAccessLabel') }}</span>
+                  <label class="ds-switch">
+                    <input v-model="systemStatusWidget.isPublic" type="checkbox" />
+                    <span class="ds-switch-track" aria-hidden="true"></span>
+                  </label>
+                </div>
+                <div class="ds-inline">
+                  <span>{{ $t('settings.sections.mobileDisplay') }}</span>
+                  <label class="ds-switch">
                     <input
                       type="checkbox"
-                      :checked="systemStatusWidget?.enable"
-                      :aria-label="$t('settings.sections.enabled')"
-                      @change="
-                        (e) => {
-                          if ((e.target as HTMLInputElement).checked) enableSystemStatusWidget();
-                          else if (systemStatusWidget) {
-                            systemStatusWidget.enable = false;
-                            store.markDirty();
-                          }
-                        }
-                      "
-                      class="sr-only peer"
+                      :checked="!systemStatusWidget.hideOnMobile"
+                      @change="onMobileSystemStatusDisplayChange"
                     />
-                    <div
-                      class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-green-500"
-                    ></div>
-                    <span class="text-sm text-gray-700 ml-3">{{ $t('settings.sections.enabled') }}</span>
+                    <span class="ds-switch-track" aria-hidden="true"></span>
+                  </label>
+                </div>
+                <div class="ds-inline">
+                  <span>{{ $t('settings.sections.useMockData') }}</span>
+                  <label class="ds-switch">
+                    <input
+                      type="checkbox"
+                      :checked="!!systemStatusWidget.data?.useMock"
+                      @change="(e) => toggleSystemStatusMock((e.target as HTMLInputElement).checked)"
+                    />
+                    <span class="ds-switch-track" aria-hidden="true"></span>
                   </label>
                 </div>
               </div>
 
-              <div
-                v-if="systemStatusWidget && systemStatusWidget.enable"
-                class="animate-fade-in space-y-3"
-              >
-                <div class="flex flex-wrap items-center gap-4 border-t border-gray-100 pt-3">
-                  <div class="flex items-center gap-2">
-                    <span class="text-xs text-gray-500">{{ $t('settings.sections.useMockData') }}</span>
-                    <label class="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        :checked="!!systemStatusWidget.data?.useMock"
-                        @change="
-                          (e) => toggleSystemStatusMock((e.target as HTMLInputElement).checked)
-                        "
-                        class="sr-only peer"
-                      />
-                      <div
-                        class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"
-                      ></div>
-                    </label>
-                  </div>
-                </div>
-                <div class="h-40 w-full max-w-sm">
-                  <SystemStatusWidget :widget="systemStatusWidget" />
-                </div>
+              <div v-if="systemStatusWidget && systemStatusWidget.enable" class="ds-mini-preview">
+                <SystemStatusWidget :widget="systemStatusWidget" />
               </div>
-            </div>
+            </section>
 
-            <div class="space-y-4">
-              <!-- 未启用时的提示 -->
+            <section class="ds-group">
+              <h4>{{ $t('settings.sections.containerManagement') }}</h4>
+
               <template v-if="!isDockerComponentCreated">
-                <div class="flex items-center justify-between">
-                  <span class="text-sm font-bold text-gray-900">{{ $t('settings.sections.containerManagement') }}</span>
-                  <button
-                    @click="enableDockerWidget"
-                    class="px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-black transition-colors shadow-sm text-sm"
-                  >
+                <div class="ds-row">
+                  <div class="ds-copy">
+                    <strong>{{ $t('settings.sections.containerManagement') }}</strong>
+                    <p>在首页添加一个可操作的容器管理组件。</p>
+                  </div>
+                  <button type="button" class="ds-primary-btn" @click="enableDockerWidget">
                     启用容器管理
                   </button>
                 </div>
               </template>
 
-              <!-- 已启用后的管理区 -->
               <template v-else>
-                <!-- 主控制区 -->
-                <div class="flex items-center justify-between">
-                  <span class="text-sm font-bold text-gray-900">容器管理</span>
-                  <div class="flex items-center gap-4">
-                    <div class="flex items-center gap-4 animate-fade-in">
-                      <div class="flex items-center gap-2">
-                        <span class="text-xs text-gray-700 font-medium">公开访问</span>
-                        <label class="relative inline-flex items-center cursor-pointer">
-                          <input type="checkbox" v-model="dockerWidget.isPublic" class="sr-only peer" />
-                          <div
-                            class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-500"
-                          ></div>
-                        </label>
-                      </div>
-                      <div class="flex items-center gap-2">
-                        <span class="text-xs text-gray-700 font-medium">手机端显示</span>
-                        <label class="relative inline-flex items-center cursor-pointer">
-                          <input type="checkbox" :checked="!dockerWidget.hideOnMobile" @change="onMobileDockerDisplayChange" class="sr-only peer" />
-                          <div
-                            class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-orange-500"
-                          ></div>
-                        </label>
-                      </div>
-                    </div>
-                    <label class="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" v-model="dockerWidget.enable" :aria-label="$t('settings.sections.containerManagementWidget')" class="sr-only peer" />
-                      <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-green-500"></div>
-                      <span class="text-sm text-gray-700 ml-3">{{ $t('settings.sections.containerManagementWidget') }}</span>
+                <div class="ds-subgrid">
+                  <div class="ds-inline">
+                    <span>{{ $t('settings.sections.containerManagementWidget') }}</span>
+                    <label class="ds-switch">
+                      <input
+                        v-model="dockerWidget.enable"
+                        type="checkbox"
+                        :aria-label="$t('settings.sections.containerManagementWidget')"
+                      />
+                      <span class="ds-switch-track" aria-hidden="true"></span>
                     </label>
                   </div>
-                </div>
-
-                <!-- 功能配置区 -->
-                <div class="flex flex-wrap items-center gap-4 border-t border-gray-100 pt-3">
-                  <!-- 模拟数据 -->
-                  <div class="flex items-center gap-2">
-                    <span class="text-xs text-gray-500">{{ $t('settings.sections.mockData') }}</span>
-                    <label class="relative inline-flex items-center cursor-pointer">
+                  <div class="ds-inline">
+                    <span>{{ $t('settings.sections.publicAccessLabel') }}</span>
+                    <label class="ds-switch">
+                      <input v-model="dockerWidget.isPublic" type="checkbox" />
+                      <span class="ds-switch-track" aria-hidden="true"></span>
+                    </label>
+                  </div>
+                  <div class="ds-inline">
+                    <span>{{ $t('settings.sections.mobileDisplay') }}</span>
+                    <label class="ds-switch">
+                      <input
+                        type="checkbox"
+                        :checked="!dockerWidget.hideOnMobile"
+                        @change="onMobileDockerDisplayChange"
+                      />
+                      <span class="ds-switch-track" aria-hidden="true"></span>
+                    </label>
+                  </div>
+                  <div class="ds-inline">
+                    <span>{{ $t('settings.sections.mockData') }}</span>
+                    <label class="ds-switch">
                       <input
                         type="checkbox"
                         :checked="!!dockerWidget.data?.useMock"
                         @change="(e) => toggleDockerMock((e.target as HTMLInputElement).checked)"
-                        class="sr-only peer"
                       />
-                      <div
-                        class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"
-                      ></div>
+                      <span class="ds-switch-track" aria-hidden="true"></span>
                     </label>
                   </div>
+                </div>
 
-                  <!-- 自动升级 -->
-                  <div class="flex items-center gap-2">
-                    <span class="text-xs text-gray-500">{{ $t('settings.sections.autoUpdate') }}</span>
-                    <label class="relative inline-flex items-center cursor-pointer">
+                <div class="ds-subgrid ds-subgrid--fields">
+                  <div class="ds-inline">
+                    <span>{{ $t('settings.sections.autoUpdate') }}</span>
+                    <label class="ds-switch">
                       <input
                         type="checkbox"
                         :checked="!!dockerWidget.data?.autoUpdate"
@@ -3099,66 +3073,68 @@ watch(activeTab, (val) => {
                             store.markDirty();
                           }
                         "
-                        class="sr-only peer"
                       />
-                      <div
-                        class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"
-                      ></div>
+                      <span class="ds-switch-track" aria-hidden="true"></span>
                     </label>
                   </div>
 
-                  <!-- 升级配置 -->
-                  <div class="flex items-center gap-2">
-                    <span class="text-[10px] text-gray-500">{{ $t('settings.extraSections.keepVersions') }}</span>
-                    <input
-                      type="number"
-                      min="1"
-                      max="20"
-                      :disabled="!dockerWidget?.data?.autoUpdate"
-                      :value="dockerWidget?.data?.autoUpdateKeepImages ?? 2"
-                      @change="
-                        (e) => {
-                          if (!dockerWidget.data) dockerWidget.data = {};
-                          dockerWidget.data.autoUpdateKeepImages = Math.max(
-                            1,
-                            Math.min(20, Number((e.target as HTMLInputElement).value || 2)),
-                          );
-                          store.markDirty();
-                        }
-                      "
-                      class="w-16 px-2 py-1 border border-gray-200 rounded text-xs focus:border-gray-900 outline-none disabled:bg-gray-50 disabled:text-gray-400"
-                    />
-                    <span class="text-[10px] text-gray-500">{{ $t('settings.extraSections.unitCount') }}</span>
-                  </div>
+                  <label class="ds-field">
+                    <span>{{ $t('settings.extraSections.keepVersions') }}</span>
+                    <div class="ds-input-line">
+                      <input
+                        class="ds-input ds-input--number"
+                        type="number"
+                        min="1"
+                        max="20"
+                        :disabled="!dockerWidget?.data?.autoUpdate"
+                        :value="dockerWidget?.data?.autoUpdateKeepImages ?? 2"
+                        @change="
+                          (e) => {
+                            if (!dockerWidget.data) dockerWidget.data = {};
+                            dockerWidget.data.autoUpdateKeepImages = Math.max(
+                              1,
+                              Math.min(20, Number((e.target as HTMLInputElement).value || 2)),
+                            );
+                            store.markDirty();
+                          }
+                        "
+                      />
+                      <span>{{ $t('settings.extraSections.unitCount') }}</span>
+                    </div>
+                  </label>
 
-                  <div class="flex items-center gap-2">
-                    <span class="text-[10px] text-gray-500">{{ $t('settings.extraSections.diskThreshold') }}</span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.5"
-                      :disabled="!dockerWidget?.data?.autoUpdate"
-                      :value="dockerWidget?.data?.autoUpdateMinFreeGB ?? 5"
-                      @change="
-                        (e) => {
-                          if (!dockerWidget.data) dockerWidget.data = {};
-                          dockerWidget.data.autoUpdateMinFreeGB = Math.max(
-                            0,
-                            Number((e.target as HTMLInputElement).value || 5),
-                          );
-                          store.markDirty();
-                        }
-                      "
-                      class="w-20 px-2 py-1 border border-gray-200 rounded text-xs focus:border-gray-900 outline-none disabled:bg-gray-50 disabled:text-gray-400"
-                    />
-                    <span class="text-[10px] text-gray-500">GB</span>
-                  </div>
+                  <label class="ds-field">
+                    <span>{{ $t('settings.extraSections.diskThreshold') }}</span>
+                    <div class="ds-input-line">
+                      <input
+                        class="ds-input ds-input--number"
+                        type="number"
+                        min="0"
+                        step="0.5"
+                        :disabled="!dockerWidget?.data?.autoUpdate"
+                        :value="dockerWidget?.data?.autoUpdateMinFreeGB ?? 5"
+                        @change="
+                          (e) => {
+                            if (!dockerWidget.data) dockerWidget.data = {};
+                            dockerWidget.data.autoUpdateMinFreeGB = Math.max(
+                              0,
+                              Number((e.target as HTMLInputElement).value || 5),
+                            );
+                            store.markDirty();
+                          }
+                        "
+                      />
+                      <span>GB</span>
+                    </div>
+                  </label>
 
-                  <!-- 内网主机 -->
-                  <div class="flex items-center gap-2">
-                    <span class="text-xs text-gray-700 font-medium">{{ $t('settings.extraSections.intranetHost') }}</span>
+                  <label class="ds-field">
+                    <span>{{ $t('settings.extraSections.intranetHost') }}</span>
                     <input
+                      class="ds-input"
+                      type="text"
                       :value="dockerWidget?.data?.lanHost"
+                      :placeholder="$t('settings.extraSections.placeholderIntranetHost')"
                       @change="
                         (e) => {
                           if (!dockerWidget.data) dockerWidget.data = {};
@@ -3166,35 +3142,25 @@ watch(activeTab, (val) => {
                           store.markDirty();
                         }
                       "
-                      type="text"
-                      :placeholder="$t('settings.extraSections.placeholderIntranetHost')"
-                      class="px-2 py-1 border border-gray-200 rounded text-xs focus:border-gray-900 outline-none"
                     />
-                  </div>
-                </div>
-
-                <!-- 容器预览（始终可见） -->
-                <div class="border-t border-gray-100 pt-3">
-                  <div
-                    v-if="isDockerSystemEnabled"
-                    class="h-[500px]"
-                  >
-                    <DockerWidget :widget="dockerWidget" :compact="true" />
-                  </div>
-                  <div
-                    v-else
-                    class="h-[160px] rounded-2xl border border-dashed border-gray-200 bg-gray-50/80 flex items-center justify-center text-center px-6"
-                  >
-                    <div class="text-sm text-gray-500 space-y-2">
-                      <p>{{ $t('settings.extraSections.dockerServiceClosed') }}</p>
-                      <p class="text-xs text-gray-400">
-                        {{ $t('settings.extraSections.dockerServiceClosedDesc') }}
-                      </p>
-                    </div>
-                  </div>
+                  </label>
                 </div>
               </template>
-            </div>
+            </section>
+
+            <section class="ds-preview">
+              <div class="ds-preview-head">
+                <h4>实时预览</h4>
+                <span>随上方设置同步</span>
+              </div>
+              <div v-if="isDockerSystemEnabled" class="ds-preview-area">
+                <DockerWidget :widget="dockerWidget" :compact="true" />
+              </div>
+              <div v-else class="ds-preview-empty">
+                <p>{{ $t('settings.extraSections.dockerServiceClosed') }}</p>
+                <p>{{ $t('settings.extraSections.dockerServiceClosedDesc') }}</p>
+              </div>
+            </section>
           </div>
 
           <div v-if="activeTab === 'universal-window'" class="flatnas-handshake-signal space-y-4">
@@ -5066,5 +5032,367 @@ document.querySelector('.card-item').addEventListener('click', () => {
 .selectable-outline:focus-visible,
 .selectable-outline:active {
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.95);
+}
+
+/* Docker settings, aligned with DESIGN.md tokens. */
+.docker-settings {
+  --ds-ink: #111827;
+  --ds-muted: #6b7280;
+  --ds-faint: #9ca3af;
+  --ds-line: #e5e7eb;
+  --ds-soft: #f8fafc;
+  --ds-surface: #ffffff;
+  --ds-action: #3b82f6;
+  --ds-signal: #0052d9;
+  --ds-ok: #166534;
+  --ds-warn: #92400e;
+  --ds-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  color: var(--ds-ink);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.night-settings .docker-settings {
+  --ds-ink: #e2e8f0;
+  --ds-muted: #94a3b8;
+  --ds-faint: #64748b;
+  --ds-line: #334155;
+  --ds-soft: #172235;
+  --ds-surface: #1f2937;
+  --ds-action: #60a5fa;
+  --ds-signal: #93c5fd;
+  --ds-ok: #86efac;
+  --ds-warn: #fcd34d;
+}
+
+.ds-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ds-head h3 {
+  font-size: 19px;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.ds-head p {
+  margin-top: 3px;
+  color: var(--ds-muted);
+  font-size: 13px;
+}
+
+.ds-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.ds-primary-btn,
+.ds-text-btn {
+  min-height: 34px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  transition:
+    background-color 160ms var(--ds-ease),
+    border-color 160ms var(--ds-ease),
+    color 160ms var(--ds-ease);
+}
+
+.ds-primary-btn {
+  border: 1px solid var(--ds-action);
+  background: var(--ds-action);
+  color: #ffffff;
+}
+
+.ds-primary-btn:hover:not(:disabled) {
+  background: #2563eb;
+}
+
+.ds-text-btn {
+  border: 1px solid var(--ds-line);
+  background: transparent;
+  color: var(--ds-ink);
+}
+
+.ds-text-btn:hover:not(:disabled) {
+  border-color: var(--ds-action);
+  color: var(--ds-action);
+}
+
+.ds-primary-btn:disabled,
+.ds-text-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ds-connection {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--ds-line);
+  border-radius: 8px;
+  background: var(--ds-soft);
+  font-size: 13px;
+}
+
+.ds-dot {
+  width: 7px;
+  height: 7px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--ds-faint);
+  flex: none;
+}
+
+.ds-connection.is-on .ds-dot {
+  background: var(--ds-ok);
+}
+
+.ds-connection.is-off .ds-dot {
+  background: var(--ds-warn);
+}
+
+.ds-connection strong {
+  font-weight: 650;
+}
+
+.ds-connection p {
+  margin-top: 3px;
+  color: var(--ds-muted);
+  font-size: 13px;
+}
+
+.ds-group {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--ds-line);
+}
+
+.ds-group h4 {
+  margin-bottom: 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ds-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 20px;
+  align-items: center;
+}
+
+.ds-copy strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.ds-copy p {
+  margin-top: 3px;
+  color: var(--ds-muted);
+  font-size: 13px;
+}
+
+.ds-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.ds-switch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ds-switch-track {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  border: 1px solid var(--ds-line);
+  border-radius: 999px;
+  background: var(--ds-line);
+  flex: none;
+  transition:
+    background-color 160ms var(--ds-ease),
+    border-color 160ms var(--ds-ease);
+}
+
+.ds-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(17 24 39 / 0.2);
+  transition: transform 160ms var(--ds-ease);
+}
+
+.ds-switch input:checked + .ds-switch-track {
+  border-color: var(--ds-action);
+  background: var(--ds-action);
+}
+
+.ds-switch input:checked + .ds-switch-track::after {
+  transform: translateX(18px);
+}
+
+.ds-switch input:disabled + .ds-switch-track {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ds-switch-label {
+  color: var(--ds-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.ds-subgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+  margin-top: 12px;
+}
+
+.ds-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  border-top: 1px solid var(--ds-line);
+  font-size: 13px;
+}
+
+.ds-field {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--ds-line);
+  font-size: 13px;
+}
+
+.ds-field > span {
+  color: var(--ds-muted);
+}
+
+.ds-input-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ds-input {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--ds-line);
+  border-radius: 8px;
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  font-size: 13px;
+}
+
+.ds-input--number {
+  width: 78px;
+  flex: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-input:disabled {
+  background: var(--ds-soft);
+  color: var(--ds-faint);
+  cursor: default;
+}
+
+.ds-mini-preview {
+  height: 160px;
+  margin-top: 12px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--ds-soft);
+}
+
+.ds-preview {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ds-line);
+}
+
+.ds-preview-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ds-preview-head h4 {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ds-preview-head span {
+  color: var(--ds-muted);
+  font-size: 13px;
+}
+
+.ds-preview-area {
+  height: 360px;
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--ds-soft);
+}
+
+.ds-preview-empty {
+  height: 140px;
+  margin-top: 10px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--ds-soft);
+  color: var(--ds-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.docker-settings :focus-visible {
+  outline: 2px solid var(--ds-signal);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .ds-head {
+    flex-direction: column;
+  }
+
+  .ds-row,
+  .ds-subgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .docker-settings *,
+  .docker-settings *::before,
+  .docker-settings *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
 </style>

@@ -168,5 +168,11 @@ LOG.md
 # Agent config (local, not shared)
 AGENTS.md
 
+# Impeccable local design context
+/.agents/
+/.impeccable/
+/PRODUCT.md
+/DESIGN.md
+
 # Local build/deploy artifacts (release tarballs, compiled binaries)
 .deploy/

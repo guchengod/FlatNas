@@ -1,11 +1,9 @@
 # FlatNas
 
-[![GitHub](https://img.shields.io/badge/GitHub-FlatNas-181717?style=flat&logo=github&logoColor=white)](https://github.com/Garry-QD/FlatNas)
-[![Gitee](https://img.shields.io/badge/Gitee-FlatNas-C71D23?style=flat&logo=gitee&logoColor=white)](https://gitee.com/gjx0808/FlatNas)
-[![Docker Image](https://img.shields.io/badge/Docker-qdnas%2Fflatnas-2496ED?style=flat&logo=docker&logoColor=white)](https://hub.docker.com/r/qdnas/flatnas)
+[![Docker Image](https://img.shields.io/badge/Docker-flatnas%3A1.2.7-2496ED?style=flat&logo=docker&logoColor=white)](https://crpi-dlssxk58eyqwyip1.cn-beijing.personal.cr.aliyuncs.com/galvinsan/flatnas)
 
 FlatNas 是一个轻量级、高度可定制的个人导航页与仪表盘系统。它基于 Vue 3 和 Express 构建，旨在为 NAS 用户、极客和开发者提供一个优雅的浏览器起始页。
-交流QQ群:613835409
+> 本仓库是个人自用分叉，来源与版权说明见仓库根目录的 [README.md](../README.md#关于本仓库)。
 
 ## ✨ 主要功能
 
@@ -155,7 +153,7 @@ FlatNas 后端集成了智能网络环境识别功能，能够根据用户的访
      -v $(pwd)/server/APP:/app/server/APP \
      -v /var/run/docker.sock:/var/run/docker.sock \
      --name flatnas \
-     qdnas/flatnas
+     crpi-dlssxk58eyqwyip1.cn-beijing.personal.cr.aliyuncs.com/galvinsan/flatnas:1.2.7
    ```
 
    > **注意**: 建议挂载 `data`、`doc`、`music`、`PC` 和 `APP` 目录，以确保配置数据、文件传输记录、媒体文件和自定义壁纸在容器重启后不会丢失。若需要使用 Docker 管理功能，必须挂载 `/var/run/docker.sock`。
@@ -167,7 +165,7 @@ FlatNas 后端集成了智能网络环境识别功能，能够根据用户的访
 
    services:
      flatnas:
-       image: qdnas/flatnas:latest
+       image: crpi-dlssxk58eyqwyip1.cn-beijing.personal.cr.aliyuncs.com/galvinsan/flatnas:1.2.7
        container_name: flatnas
        restart: unless-stopped
        ports:
@@ -191,13 +189,13 @@ FlatNas 后端集成了智能网络环境识别功能，能够根据用户的访
 无需手动下载代码，直接运行以下命令即可：
 
 ```bash
-wget -O deploy.sh https://raw.githubusercontent.com/Garry-QD/FlatNas/main/deploy.sh && sudo bash deploy.sh install
+wget -O deploy.sh https://raw.githubusercontent.com/guchengod/FlatNas/main/deploy.sh && sudo bash deploy.sh install
 ```
 
 ### 手动安装
 
 ```bash
-git clone https://github.com/Garry-QD/FlatNas.git
+git clone https://github.com/guchengod/FlatNas.git
 cd FlatNas
 chmod +x deploy.sh
 sudo ./deploy.sh install

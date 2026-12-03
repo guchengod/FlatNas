@@ -1,14 +1,27 @@
 # FlatNas
 
-[![GitHub](https://img.shields.io/badge/GitHub-FlatNas-181717?style=flat&logo=github&logoColor=white)](https://github.com/Garry-QD/FlatNas)
-[![Gitee](https://img.shields.io/badge/Gitee-FlatNas-C71D23?style=flat&logo=gitee&logoColor=white)](https://gitee.com/gjx0808/FlatNas)
-[![Docker Image](https://img.shields.io/badge/Docker-qdnas%2Fflatnas-2496ED?style=flat&logo=docker&logoColor=white)](https://hub.docker.com/r/qdnas/flatnas)
+[![Docker Image](https://img.shields.io/badge/Docker-flatnas%3A1.2.7-2496ED?style=flat&logo=docker&logoColor=white)](https://crpi-dlssxk58eyqwyip1.cn-beijing.personal.cr.aliyuncs.com/galvinsan/flatnas)
 
 FlatNas 是一个轻量级、高度可定制的个人导航页与仪表盘系统。它基于 Vue 3 与 Go(Gin) 构建，旨在为 NAS 用户、极客和开发者提供一个优雅的浏览器起始页。
-交流QQ群:613835409
+
 ![debian/1.png](public/1.png)
 ![debian/7.png](public/7.png)
 ![debian/9.png](public/9.png)
+
+## 关于本仓库
+
+这是 `guchengod/FlatNas` 的个人自用分叉，上游为 [Garry-QD/FlatNas](https://github.com/Garry-QD/FlatNas)（Gitee 镜像 `gjx0808/FlatNas`），按 AGPLv3 授权使用与修改。
+
+- **用途**：只服务本人自建环境，不跟随上游发版节奏，也不承担上游的社区支持与答疑。
+- **同步上游**：
+
+  ```bash
+  git remote add upstream https://github.com/Garry-QD/FlatNas.git   # 首次执行
+  git fetch upstream
+  git merge upstream/main        # 或 rebase，冲突自行处理
+  ```
+
+- **许可与来源**：代码与文档仍遵循 [GNU AGPLv3](LICENSE)，`LICENSE` 文件与版权声明必须保留；若对外提供网络服务，需按 AGPL 要求提供对应源码。
 
 ### ✨ 功能概览
 
@@ -65,7 +78,7 @@ FlatNas 提供了丰富的自定义选项，并自建了60000个图标的图标�
 - **数据安全**:
   - 本地存储配置 (`server/data/data.json`)，数据完全掌握在自己手中。
   - 简单的密码访问保护（默认密码：`admin`），保护隐私配置。
-- **更新提醒**: 内置版本检测功能，自动检查 GitHub 最新 Release 版本，并在设置面板提示 Docker 更新。
+- **更新提醒**: 内置版本检测功能，自动检查上游最新 Release 版本，并在设置面板提示 Docker 更新。
   ![自定义脚本.png](public/自定义脚本.png)
 
 ## 🌐 代理配置
@@ -120,10 +133,10 @@ FlatNas 后端集成了智能网络环境识别功能，能够根据用户的访
 
 ### 1. Debian/Ubuntu，一键部署
 
-适用于 Debian/Ubuntu，无需 Docker，脚本会自动下载最新 Release 并完成部署。
+适用于 Debian/Ubuntu，无需 Docker；脚本会从本仓库 Releases 取产物，若本仓库没有附带产物，直接执行仓库内的脚本即可。
 
 ```bash
-wget -O deploy_debian.sh https://raw.githubusercontent.com/Garry-QD/FlatNas/main/deploy_debian.sh
+wget -O deploy_debian.sh https://raw.githubusercontent.com/guchengod/FlatNas/main/deploy_debian.sh
 chmod +x deploy_debian.sh
 sudo ./deploy_debian.sh
 ```
@@ -133,7 +146,7 @@ sudo ./deploy_debian.sh
 部署完成后，使用管理脚本进行常用运维操作（查看状态、修改端口、配置 HTTPS、查看日志、卸载）。
 
 ```bash
-wget -O manage.sh https://raw.githubusercontent.com/Garry-QD/FlatNas/main/manage.sh
+wget -O manage.sh https://raw.githubusercontent.com/guchengod/FlatNas/main/manage.sh
 chmod +x manage.sh
 sudo ./manage.sh
 ```
@@ -161,7 +174,7 @@ sudo ./manage.sh
 
 适用于已能访问服务器的场景，上传 Release 包内容后直接运行。
 
-1. 从 GitHub Releases 下载对应架构的 `flatnas-amd64.zip` 或 `flatnas-arm64.zip`
+1. 从本仓库 Releases 下载对应架构的 `flatnas-amd64.zip` 或 `flatnas-arm64.zip`（没有产物时，按仓库内脚本本地构建）
 2. 上传到服务器并解压到任意目录（例如 `/opt/flatnas`）
 3. 进入解压目录并启动服务
 
@@ -185,7 +198,7 @@ docker run -d \
   -v $(pwd)/APP:/app/server/APP \
   -v /var/run/docker.sock:/var/run/docker.sock \
   --name flatnas \
-  qdnas/flatnas:latest
+  crpi-dlssxk58eyqwyip1.cn-beijing.personal.cr.aliyuncs.com/galvinsan/flatnas:1.2.7
 ```
 
 ### 4. Docker Compose 部署
@@ -195,7 +208,7 @@ version: '3.8'
 
 services:
   flatnas:
-    image: qdnas/flatnas:latest
+    image: crpi-dlssxk58eyqwyip1.cn-beijing.personal.cr.aliyuncs.com/galvinsan/flatnas:1.2.7
     container_name: flatnas
     restart: unless-stopped
     ports:

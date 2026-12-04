@@ -317,6 +317,9 @@ func main() {
 		api.GET("/hot", handlers.GetHot)
 		api.GET("/rss", handlers.GetRss)
 		api.GET("/rss/meta", handlers.GetRssMeta)
+		api.GET("/rss/article", handlers.GetRssArticle)
+		api.GET("/rss/batch", handlers.GetRssBatch)
+		api.GET("/rss/status", handlers.GetRssStatus)
 		api.GET("/weather", handlers.GetWeather)                                                   // Added Weather
 		api.GET("/custom-scripts", middleware.OptionalAuthMiddleware(), handlers.GetCustomScripts) // Added Custom Scripts
 		api.GET("/docker-status", handlers.GetDockerStatus)                                        // Added Docker Status

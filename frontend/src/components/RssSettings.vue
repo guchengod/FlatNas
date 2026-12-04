@@ -4,6 +4,7 @@ import { useMainStore } from "../stores/main";
 import type { RssCategory, RssFeed, WidgetConfig } from "@/types";
 
 const store = useMainStore();
+const props = defineProps<{ embedded?: boolean }>();
 const RSS_COLLAPSED_STORAGE_KEY = "flatnas-rss-settings-collapsed";
 
 const rssWidget = computed(() => store.widgets.find((w: WidgetConfig) => w.type === "rss"));
@@ -97,9 +98,15 @@ const sanitizeFeed = (feed: RssFeed) => {
   }
 };
 
+// 订阅源/分类的每次变更都要立即落库，否则关闭设置后被服务器旧数据盖回
+const persist = () => {
+  store.markDirty();
+  void store.saveData();
+};
+
 const touchFeeds = () => {
   store.rssFeeds = [...rssFeeds.value];
-  store.markDirty();
+  persist();
 };
 
 const addCategory = () => {
@@ -109,7 +116,7 @@ const addCategory = () => {
   }
   upsertCategory(normalized);
   newCategoryName.value = "";
-  store.markDirty();
+  persist();
 };
 
 const removeCategory = (category: RssCategory) => {
@@ -126,7 +133,7 @@ const removeCategory = (category: RssCategory) => {
       ? { ...feed, category: "" }
       : feed,
   );
-  store.markDirty();
+  persist();
 };
 
 const addSingleFeed = () => {
@@ -157,7 +164,7 @@ const addSingleFeed = () => {
     },
     ...rssFeeds.value,
   ];
-  store.markDirty();
+  persist();
   quickFeed.value = {
     title: "",
     url: "",
@@ -291,7 +298,7 @@ const importFeeds = async () => {
   }
 
   store.rssFeeds = nextFeeds;
-  store.markDirty();
+  persist();
 
   const parts = [`新增 ${created} 条`, `更新 ${updated} 条`, `跳过 ${skipped} 条`];
   if (invalidLines.length > 0) {
@@ -335,7 +342,7 @@ const importFeeds = async () => {
 
   if (titleUpdated > 0) {
     store.rssFeeds = [...nextFeeds];
-    store.markDirty();
+    persist();
   }
 
   if (titleUpdated > 0) {
@@ -357,12 +364,300 @@ const deleteFeed = (id: string) => {
     return;
   }
   store.rssFeeds = rssFeeds.value.filter((feed) => feed.id !== id);
-  store.markDirty();
+  persist();
 };
 
 const toggleWidgetDirty = () => {
-  store.markDirty();
+  persist();
 };
+
+const openInApp = computed({
+  get: () => store.appConfig.rssOpenInApp === true,
+  set: (value: boolean) => {
+    store.appConfig.rssOpenInApp = value;
+    persist();
+  },
+});
+
+const opmlInputRef = ref<HTMLInputElement | null>(null);
+
+const escapeXml = (value: string) =>
+  String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+const buildOpml = () => {
+  const groups = new Map<string, RssFeed[]>();
+  for (const feed of rssFeeds.value) {
+    const key = normalizeText(feed.category);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)?.push(feed);
+  }
+  const blocks: string[] = [];
+  for (const [category, feeds] of groups) {
+    const outlines = feeds
+      .map(
+        (feed) =>
+          `      <outline type="rss" text="${escapeXml(feed.title)}" title="${escapeXml(feed.title)}" xmlUrl="${escapeXml(feed.url)}"` +
+          `${category ? ` category="${escapeXml(category)}"` : ""} />`,
+      )
+      .join("\n");
+    if (category) {
+      blocks.push(`    <outline text="${escapeXml(category)}" title="${escapeXml(category)}">\n${outlines}\n    </outline>`);
+    } else {
+      blocks.push(outlines);
+    }
+  }
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<opml version="2.0">',
+    "  <head>",
+    "    <title>FlatNas RSS 订阅</title>",
+    `    <dateCreated>${new Date().toUTCString()}</dateCreated>`,
+    "  </head>",
+    "  <body>",
+    blocks.join("\n"),
+    "  </body>",
+    "</opml>",
+    "",
+  ].join("\n");
+};
+
+const exportOpml = () => {
+  if (!rssFeeds.value.length) {
+    importFeedback.value = { type: "info", text: "当前没有可导出的订阅源。" };
+    return;
+  }
+  const blob = new Blob([buildOpml()], { type: "text/x-opml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `flatnas-rss-${new Date().toISOString().slice(0, 10)}.opml`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+  importFeedback.value = { type: "success", text: `已导出 ${rssFeeds.value.length} 个订阅源。` };
+};
+
+const triggerOpmlImport = () => {
+  opmlInputRef.value?.click();
+};
+
+const handleOpmlFile = async (event: Event) => {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const doc = new DOMParser().parseFromString(text, "text/xml");
+    if (doc.querySelector("parsererror")) throw new Error("OPML 解析失败，请确认文件格式");
+    const outlines = Array.from(doc.querySelectorAll("outline"));
+    ensureArrays();
+    const nextFeeds = [...rssFeeds.value];
+    const byUrl = new Map(nextFeeds.map((feed) => [normalizeUrl(feed.url), feed]));
+    let created = 0;
+    let skipped = 0;
+    for (const outline of outlines) {
+      const url = normalizeUrl(outline.getAttribute("xmlUrl") || "");
+      if (!url) continue;
+      if (byUrl.has(url)) {
+        skipped += 1;
+        continue;
+      }
+      const parentCategory =
+        outline.parentElement?.getAttribute("text") || outline.parentElement?.getAttribute("title") || "";
+      const category = normalizeText(outline.getAttribute("category") || parentCategory);
+      const title = normalizeText(outline.getAttribute("title") || outline.getAttribute("text") || "");
+      const feed: RssFeed = {
+        id: createId("rss"),
+        title: title || buildFallbackTitle(url),
+        url,
+        category,
+        tags: [],
+        enable: importEnable.value,
+        isPublic: importPublic.value,
+      };
+      sanitizeFeed(feed);
+      nextFeeds.push(feed);
+      byUrl.set(url, feed);
+      created += 1;
+    }
+    if (created > 0) {
+      store.rssFeeds = nextFeeds;
+      persist();
+    }
+    importFeedback.value = {
+      type: created > 0 ? "success" : "info",
+      text: `OPML 导入完成：新增 ${created} 个，跳过 ${skipped} 个已存在。`,
+    };
+  } catch (error) {
+    importFeedback.value = { type: "error", text: error instanceof Error ? error.message : "OPML 导入失败" };
+  }
+};
+
+// ---------- 订阅源健康状态（v2） ----------
+interface FeedHealth {
+  url: string;
+  hasCache: boolean;
+  fresh: boolean;
+  sourceStatus: string;
+  itemCount: number;
+  lastFetched: number;
+  retryAfter: number;
+}
+
+const feedHealth = ref<Record<string, FeedHealth>>({});
+const healthLoading = ref(false);
+const healthCheckedAt = ref(0);
+const probingId = ref("");
+const probingAll = ref(false);
+const probeProgress = ref({ done: 0, total: 0 });
+const feedQuery = ref("");
+const feedCategory = ref("");
+const feedPage = ref(1);
+const FEED_PAGE_SIZE = 10;
+
+const filteredFeeds = computed(() => {
+  const query = feedQuery.value.trim().toLowerCase();
+  return rssFeeds.value.filter((feed) => {
+    const matchesQuery =
+      !query || feed.title.toLowerCase().includes(query) || feed.url.toLowerCase().includes(query);
+    const matchesCategory = !feedCategory.value || (feed.category || "").trim() === feedCategory.value;
+    return matchesQuery && matchesCategory;
+  });
+});
+
+const feedPageCount = computed(() => Math.max(1, Math.ceil(filteredFeeds.value.length / FEED_PAGE_SIZE)));
+const pagedFeeds = computed(() =>
+  filteredFeeds.value.slice((feedPage.value - 1) * FEED_PAGE_SIZE, feedPage.value * FEED_PAGE_SIZE),
+);
+
+const issueCount = computed(
+  () =>
+    rssFeeds.value.filter((feed) => {
+      const health = feedHealth.value[feed.id];
+      if (!health) return false;
+      return health.retryAfter > 0 || health.sourceStatus === "error";
+    }).length,
+);
+
+const chunkList = <T,>(items: T[], size: number): T[][] => {
+  const groups: T[][] = [];
+  for (let index = 0; index < items.length; index += size) {
+    groups.push(items.slice(index, index + size));
+  }
+  return groups;
+};
+
+const healthLabel = (feed: RssFeed): { text: string; tone: "ok" | "warn" | "error" | "muted" } => {
+  const health = feedHealth.value[feed.id];
+  if (!health) return { text: "未检测", tone: "muted" };
+  if (health.retryAfter > 0) return { text: `失败 · ${health.retryAfter}s 后重试`, tone: "error" };
+  if (health.sourceStatus === "error") return { text: "抓取异常", tone: "error" };
+  if (health.hasCache && health.fresh) return { text: `正常 · ${health.itemCount} 条`, tone: "ok" };
+  if (health.hasCache) return { text: `缓存 · ${health.itemCount} 条`, tone: "muted" };
+  return { text: "未抓取", tone: "muted" };
+};
+
+const healthClass = (tone: "ok" | "warn" | "error" | "muted") => {
+  switch (tone) {
+    case "ok":
+      return "bg-green-50 text-green-600";
+    case "error":
+      return "bg-red-50 text-red-600";
+    case "warn":
+      return "bg-amber-50 text-amber-600";
+    default:
+      return "bg-gray-100 text-gray-500";
+  }
+};
+
+// 只读缓存与退避状态，不发任何网络请求
+const loadHealth = async (feeds: RssFeed[] = rssFeeds.value) => {
+  if (!feeds.length) {
+    feedHealth.value = {};
+    return;
+  }
+  healthLoading.value = true;
+  try {
+    const next = { ...feedHealth.value };
+    for (const group of chunkList(feeds, 96)) {
+      const urls = group.map((feed) => feed.url).join(",");
+      const res = await fetch(`/api/rss/status?urls=${encodeURIComponent(urls)}`, { cache: "no-store" });
+      if (!res.ok) continue;
+      const payload = (await res.json()) as { success?: boolean; data?: { feeds?: FeedHealth[] } };
+      for (const item of payload.data?.feeds || []) {
+        const feed = group.find((candidate) => candidate.url === item.url);
+        if (feed) next[feed.id] = item;
+      }
+    }
+    feedHealth.value = next;
+    healthCheckedAt.value = Date.now();
+  } catch (error) {
+    console.warn("[RSS] 读取订阅源状态失败", error);
+  } finally {
+    healthLoading.value = false;
+  }
+};
+
+// 真正请求一遍：批量接口逐源隔离并发 4，失败源会自动进入退避
+const probeFeeds = async (feeds: RssFeed[]) => {
+  if (!feeds.length) return;
+  probeProgress.value = { done: 0, total: feeds.length };
+  for (const group of chunkList(feeds, 24)) {
+    const urls = group.map((feed) => feed.url).join(",");
+    try {
+      await fetch(`/api/rss/batch?urls=${encodeURIComponent(urls)}&force=1`, { cache: "no-store" });
+    } catch {
+      // 单个分组失败不影响其他分组
+    }
+    probeProgress.value = {
+      done: Math.min(feeds.length, probeProgress.value.done + group.length),
+      total: feeds.length,
+    };
+  }
+  await loadHealth(feeds);
+};
+
+const probeAll = async () => {
+  if (probingAll.value) return;
+  const targets = rssFeeds.value.filter((feed) => feed.enable);
+  if (!targets.length) return;
+  probingAll.value = true;
+  try {
+    await probeFeeds(targets);
+  } finally {
+    probingAll.value = false;
+  }
+};
+
+const probeOne = async (feed: RssFeed) => {
+  if (probingId.value) return;
+  probingId.value = feed.id;
+  try {
+    await fetch(`/api/rss?url=${encodeURIComponent(feed.url)}&force=1`, { cache: "no-store" });
+  } catch {
+    // 失败信息由状态接口体现
+  } finally {
+    probingId.value = "";
+    await loadHealth([feed]);
+  }
+};
+
+watch([feedQuery, feedCategory], () => {
+  feedPage.value = 1;
+});
+
+watch(
+  () => rssFeeds.value.length,
+  () => {
+    if (feedPage.value > feedPageCount.value) feedPage.value = feedPageCount.value;
+  },
+);
 
 onMounted(() => {
   if (typeof window === "undefined") {
@@ -372,6 +667,7 @@ onMounted(() => {
   if (saved === "true" || saved === "false") {
     rssCollapsed.value = saved === "true";
   }
+  void loadHealth();
 });
 
 watch(rssCollapsed, (value) => {
@@ -384,7 +680,7 @@ watch(rssCollapsed, (value) => {
 
 <template>
   <div class="space-y-6">
-    <div class="flex flex-wrap items-center justify-between gap-3 border-l-4 border-orange-500 pl-3">
+    <div v-if="!props.embedded" class="flex flex-wrap items-center justify-between gap-3 border-l-4 border-orange-500 pl-3">
       <div>
         <h4 class="text-lg font-bold text-gray-800">RSS 订阅管理</h4>
         <p class="mt-1 text-xs text-gray-400">支持批量导入、列表编辑、删除和云端同步。</p>
@@ -405,7 +701,7 @@ watch(rssCollapsed, (value) => {
       </div>
     </div>
 
-    <div v-show="!rssCollapsed" class="space-y-6">
+    <div v-show="props.embedded || !rssCollapsed" class="space-y-6">
       <section
         v-if="rssWidget"
         class="flex flex-col gap-4 rounded-xl border border-gray-100 bg-gray-50 p-4 md:flex-row md:items-center md:justify-between"
@@ -439,7 +735,51 @@ watch(rssCollapsed, (value) => {
         </div>
       </section>
 
-      <div class="grid grid-cols-1 gap-4 xl:grid-cols-[1.1fr,0.9fr]">
+      <section class="rounded-xl border border-gray-200 bg-white p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h5 class="text-sm font-bold text-gray-800">站内阅读</h5>
+            <p class="mt-1 text-xs text-gray-400">
+              开启后点击条目会在站内弹层里直接阅读正文；关闭则维持新标签页打开。
+            </p>
+          </div>
+          <label class="flex cursor-pointer items-center gap-2 text-xs font-medium text-gray-600">
+            <input v-model="openInApp" type="checkbox" class="accent-orange-500" />
+            站内打开
+          </label>
+        </div>
+
+        <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4">
+          <div class="mr-auto">
+            <h5 class="text-sm font-bold text-gray-800">OPML 导入 / 导出</h5>
+            <p class="mt-1 text-xs text-gray-400">
+              与其他 RSS 阅读器互换订阅列表，分类会保留为 OPML 分组，导入时按地址去重。
+            </p>
+          </div>
+          <input
+            ref="opmlInputRef"
+            type="file"
+            accept=".opml,.xml,text/xml,application/xml"
+            class="hidden"
+            @change="handleOpmlFile"
+          />
+          <button
+            class="rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50"
+            @click="triggerOpmlImport"
+          >
+            导入 OPML
+          </button>
+          <button
+            class="rounded-lg bg-gray-900 px-4 py-2 text-sm font-bold text-white hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
+            :disabled="!rssFeeds.length"
+            @click="exportOpml"
+          >
+            导出 OPML
+          </button>
+        </div>
+      </section>
+
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-[1.1fr_0.9fr]">
         <section class="space-y-4 rounded-xl border border-orange-100 bg-orange-50/80 p-4">
           <div class="flex items-center justify-between gap-3">
             <div>
@@ -463,7 +803,7 @@ watch(rssCollapsed, (value) => {
             />
           </div>
 
-          <div class="grid grid-cols-1 gap-3 md:grid-cols-[1fr,auto,auto,auto]">
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto_auto_auto]">
             <input
               v-model="quickFeed.category"
               list="rss-categories"
@@ -501,7 +841,7 @@ watch(rssCollapsed, (value) => {
             placeholder="示例：&#10;36氪 https://www.36kr.com/feed&#10;少数派,https://sspai.com/feed&#10;酷壳 | https://coolshell.cn/feed&#10;https://example.com/rss.xml"
           ></textarea>
 
-          <div class="grid grid-cols-1 gap-3 md:grid-cols-[1fr,auto,auto]">
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto_auto]">
             <input
               v-model="importCategory"
               list="rss-categories"
@@ -597,79 +937,138 @@ watch(rssCollapsed, (value) => {
         </div>
       </section>
 
-      <section class="space-y-3">
-        <div class="flex items-center justify-between gap-3">
+      <section class="space-y-3 rounded-xl border border-gray-200 bg-white p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h5 class="text-sm font-bold text-gray-800">订阅源列表</h5>
-            <p class="mt-1 text-xs text-gray-400">直接修改后会自动参与保存；分类输入框支持现有分类提示。</p>
+            <h5 class="text-sm font-bold text-gray-800">订阅源</h5>
+            <p class="mt-1 text-xs text-gray-400">
+              共 {{ rssFeeds.length }} 个 · 启用 {{ rssFeeds.filter((feed) => feed.enable).length }}
+              <span v-if="issueCount" class="ml-1 font-medium text-red-500">· {{ issueCount }} 个抓取异常</span>
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              v-model="feedQuery"
+              class="w-full rounded-lg border border-gray-200 px-3 py-1.5 text-xs outline-none focus:border-orange-400 md:w-52"
+              placeholder="搜索标题或地址"
+            />
+            <select
+              v-model="feedCategory"
+              class="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-600 outline-none focus:border-orange-400"
+            >
+              <option value="">全部分类</option>
+              <option v-for="category in rssCategories" :key="category.id" :value="category.name">
+                {{ category.name }}
+              </option>
+            </select>
+            <button
+              class="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-60"
+              :disabled="healthLoading"
+              @click="loadHealth()"
+            >
+              {{ healthLoading ? "读取中…" : "刷新状态" }}
+            </button>
+            <button
+              class="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-black disabled:opacity-60"
+              :disabled="probingAll || !rssFeeds.length"
+              @click="probeAll"
+            >
+              {{ probingAll ? `检测中 ${probeProgress.done}/${probeProgress.total}` : "检测全部" }}
+            </button>
           </div>
         </div>
 
         <div
           v-if="rssFeeds.length === 0"
-          class="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-8 text-center text-sm text-gray-400"
+          class="rounded-lg border border-dashed border-gray-200 px-4 py-8 text-center text-sm text-gray-400"
         >
           还没有订阅源，先在上方快速新增或批量导入。
         </div>
 
-        <div v-else class="space-y-3">
-          <article
-            v-for="feed in rssFeeds"
-            :key="feed.id"
-            class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
+        <div v-else class="overflow-hidden rounded-lg border border-gray-200">
+          <div
+            class="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1.5fr)_84px_112px_72px_64px] items-center gap-2 border-b border-gray-200 bg-gray-50 px-3 py-2 text-[11px] text-gray-400"
           >
-            <div class="grid grid-cols-1 gap-3 xl:grid-cols-[0.9fr,1.6fr,0.7fr,auto]">
-              <input
-                v-model="feed.title"
-                class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-orange-400"
-                placeholder="标题"
-                @blur="sanitizeFeed(feed); touchFeeds()"
-              />
-              <input
-                v-model="feed.url"
-                class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-orange-400"
-                placeholder="RSS 地址"
-                @blur="sanitizeFeed(feed); touchFeeds()"
-              />
-              <input
-                v-model="feed.category"
-                list="rss-categories"
-                class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-orange-400"
-                placeholder="分类"
-                @blur="sanitizeFeed(feed); touchFeeds()"
-              />
+            <span>标题</span>
+            <span>地址</span>
+            <span>分类</span>
+            <span>状态</span>
+            <span>开关</span>
+            <span class="text-right">操作</span>
+          </div>
+          <div
+            v-for="feed in pagedFeeds"
+            :key="feed.id"
+            class="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1.5fr)_84px_112px_72px_64px] items-center gap-2 border-b border-gray-100 px-3 py-2 last:border-0"
+          >
+            <input
+              v-model="feed.title"
+              class="min-w-0 rounded-md border border-transparent px-1.5 py-1 text-xs font-medium text-gray-800 outline-none hover:border-gray-200 focus:border-orange-400"
+              placeholder="标题"
+              @blur="sanitizeFeed(feed); touchFeeds()"
+            />
+            <input
+              v-model="feed.url"
+              class="min-w-0 rounded-md border border-transparent px-1.5 py-1 text-xs text-gray-500 outline-none hover:border-gray-200 focus:border-orange-400"
+              placeholder="RSS 地址"
+              @blur="sanitizeFeed(feed); touchFeeds()"
+            />
+            <input
+              v-model="feed.category"
+              list="rss-categories"
+              class="min-w-0 rounded-md border border-transparent px-1.5 py-1 text-xs text-gray-500 outline-none hover:border-gray-200 focus:border-orange-400"
+              placeholder="分类"
+              @blur="sanitizeFeed(feed); touchFeeds()"
+            />
+            <span
+              class="inline-flex w-fit items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px]"
+              :class="healthClass(healthLabel(feed).tone)"
+              :title="feedHealth[feed.id]?.sourceStatus === 'error' ? '最近一次抓取失败，可点“检测”重试' : ''"
+            >
+              <span class="h-1 w-1 rounded-full bg-current"></span>{{ healthLabel(feed).text }}
+            </span>
+            <span class="flex flex-col gap-0.5 text-[10px] text-gray-500">
+              <label class="flex items-center gap-1">
+                <input v-model="feed.enable" type="checkbox" class="accent-orange-500" @change="touchFeeds" />启用
+              </label>
+              <label class="flex items-center gap-1">
+                <input v-model="feed.isPublic" type="checkbox" class="accent-blue-500" @change="touchFeeds" />公开
+              </label>
+            </span>
+            <span class="flex flex-col items-end gap-1 text-[10.5px]">
               <button
-                class="rounded-lg border border-red-200 px-3 py-2 text-sm font-bold text-red-500 hover:bg-red-50"
-                @click="deleteFeed(feed.id)"
+                class="rounded-md border border-gray-200 px-1.5 py-0.5 text-gray-500 hover:bg-gray-50 disabled:opacity-40"
+                :disabled="!!probingId"
+                @click="probeOne(feed)"
               >
-                删除
+                {{ probingId === feed.id ? "检测中" : "检测" }}
+              </button>
+              <button class="text-red-500 hover:text-red-600" @click="deleteFeed(feed.id)">删除</button>
+            </span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 px-3 py-2 text-[11px] text-gray-400">
+            <span>每页 {{ FEED_PAGE_SIZE }} 条 · 共 {{ filteredFeeds.length }} 条</span>
+            <span v-if="healthCheckedAt" class="text-gray-300">
+              · 状态读取于 {{ new Date(healthCheckedAt).toLocaleTimeString() }}
+            </span>
+            <div class="ml-auto flex items-center gap-1">
+              <button
+                class="rounded-md border border-gray-200 px-2 py-0.5 text-gray-500 disabled:opacity-40"
+                :disabled="feedPage <= 1"
+                @click="feedPage -= 1"
+              >
+                上一页
+              </button>
+              <span class="px-1 tabular-nums text-gray-500">{{ feedPage }} / {{ feedPageCount }}</span>
+              <button
+                class="rounded-md border border-gray-200 px-2 py-0.5 text-gray-500 disabled:opacity-40"
+                :disabled="feedPage >= feedPageCount"
+                @click="feedPage += 1"
+              >
+                下一页
               </button>
             </div>
-
-            <div class="mt-3 flex max-w-full flex-wrap items-center justify-between gap-3">
-              <div class="max-w-full truncate text-xs text-gray-400">{{ feed.url }}</div>
-              <div class="flex items-center gap-4">
-                <label class="flex items-center gap-2 text-xs text-gray-600">
-                  <input
-                    v-model="feed.enable"
-                    type="checkbox"
-                    class="accent-orange-500"
-                    @change="touchFeeds"
-                  />
-                  启用
-                </label>
-                <label class="flex items-center gap-2 text-xs text-gray-600">
-                  <input
-                    v-model="feed.isPublic"
-                    type="checkbox"
-                    class="accent-blue-500"
-                    @change="touchFeeds"
-                  />
-                  公开
-                </label>
-              </div>
-            </div>
-          </article>
+          </div>
         </div>
       </section>
     </div>

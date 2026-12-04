@@ -4,6 +4,7 @@ import { VueDraggable } from "vue-draggable-plus";
 import type { SearchEngine } from "@/types";
 
 const store = useMainStore();
+const props = defineProps<{ embedded?: boolean }>();
 
 const addSearchEngine = () => {
   const id = Date.now().toString();
@@ -28,10 +29,10 @@ const removeSearchEngine = (key: string) => {
 
 <template>
   <div class="space-y-6">
-    <h4 class="text-lg font-bold mb-2 text-gray-800 border-l-4 border-blue-500 pl-3">
+    <h4 v-if="!props.embedded" class="text-lg font-bold mb-2 text-gray-800 border-l-4 border-blue-500 pl-3">
       搜索引擎设置
     </h4>
-    <div class="text-xs text-gray-500 mb-2">
+    <div v-if="!props.embedded" class="text-xs text-gray-500 mb-2">
       拖拽调整优先级；设置默认或开启“记住上次选择”。
     </div>
     <VueDraggable

@@ -47,15 +47,30 @@ const LOCALE_FLAGS: Record<SupportedLocale, string> = {
   "es-ES": "🇪🇸",
 };
 
-// 自动保存所有设置修改
+// 自动保存所有设置修改（RSS 订阅源/分类必须一起监听，否则新增源不会落库）
 watch(
-  [() => store.widgets, () => store.appConfig],
+  [
+    () => store.widgets,
+    () => store.appConfig,
+    () => store.rssFeeds,
+    () => store.rssCategories,
+  ],
   () => {
     if (props.show) {
       store.saveData();
     }
   },
   { deep: true }
+);
+
+// 关闭设置面板时立即冲刷一次，避免 RSS 等改动仍停留在内存里
+watch(
+  () => props.show,
+  (visible, wasVisible) => {
+    if (wasVisible && !visible) {
+      store.saveData(true);
+    }
+  },
 );
 
 const handleEscapeKey = (e: KeyboardEvent) => {
@@ -665,6 +680,35 @@ const toggleDockerMock = (checked: boolean) => {
 const showDeleteWidgetConfirm = ref(false);
 const widgetToDeleteId = ref("");
 const editingOpacityId = ref<string | null>(null);
+const widgetDetail = ref<string | null>(null);
+const detailWidget = computed(() => store.widgets.find((w) => w.type === widgetDetail.value) || null);
+const detailOpacity = computed(() =>
+  detailWidget.value?.opacity ?? (detailWidget.value?.type === "search" ? 0.9 : 1),
+);
+const detailTextColor = computed(
+  () => detailWidget.value?.textColor || (detailWidget.value?.type === "search" ? "#111827" : "#374151"),
+);
+
+const setDetailOpacity = (event: Event) => {
+  const target = event.target as HTMLInputElement;
+  if (!detailWidget.value) return;
+  detailWidget.value.opacity = Number.parseFloat(target.value);
+  store.markDirty();
+};
+
+const setDetailTextColor = (event: Event) => {
+  const target = event.target as HTMLInputElement;
+  if (!detailWidget.value) return;
+  detailWidget.value.textColor = target.value;
+  store.markDirty();
+};
+
+const resetDetailAppearance = () => {
+  if (!detailWidget.value) return;
+  detailWidget.value.opacity = undefined;
+  detailWidget.value.textColor = undefined;
+  store.markDirty();
+};
 
 const confirmRemoveWidget = () => {
   const index = store.widgets.findIndex((w) => w.id === widgetToDeleteId.value);
@@ -2514,7 +2558,7 @@ watch(activeTab, (val) => {
             </div>
 
             <!-- Normal Widgets Grid -->
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+            <div v-if="!widgetDetail" class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
               <template v-for="w in singleOpenWidgets" :key="w.id">
                 <div
                   :class="[
@@ -2687,16 +2731,20 @@ watch(activeTab, (val) => {
                     <div
                       class="flex flex-col items-center gap-1.5 scale-100 cursor-pointer hover:bg-gray-50 rounded-lg transition-colors w-full py-1"
                       @click="
-                        w.type === 'music'
-                          ? scrollToMusicSettings()
-                          : w.type === 'system-status'
-                            ? (activeTab = 'docker')
-                            : (editingOpacityId = w.id)
+                        w.type === 'rss' || w.type === 'search'
+                          ? (widgetDetail = w.type)
+                          : w.type === 'music'
+                            ? scrollToMusicSettings()
+                            : w.type === 'system-status'
+                              ? (activeTab = 'docker')
+                              : (editingOpacityId = w.id)
                       "
                       :title="
-                        w.type === 'music' || w.type === 'system-status'
-                          ? $t('settings.sections.clickToSettings')
-                          : $t('settings.sections.clickToStyle')
+                        w.type === 'rss' || w.type === 'search'
+                          ? '打开高级设置'
+                          : w.type === 'music' || w.type === 'system-status'
+                            ? $t('settings.sections.clickToSettings')
+                            : $t('settings.sections.clickToStyle')
                       "
                     >
                       <template v-if="editingOpacityId === w.id">
@@ -2842,15 +2890,62 @@ watch(activeTab, (val) => {
               </template>
             </div>
 
-            <div class="border-2 border-gray-900 rounded-xl p-4 mt-6 bg-white">
-              <h4 class="text-base font-bold text-gray-900 mb-4 flex items-center gap-2">
-                高级组件配置
-              </h4>
-              <div class="space-y-8">
-                <RssSettings />
-                <div class="border-t border-gray-200"></div>
-                <SearchSettings />
+            <div v-else class="space-y-5">
+              <div class="flex flex-wrap items-start gap-3">
+                <button
+                  class="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50"
+                  @click="widgetDetail = null"
+                >
+                  ← 组件
+                </button>
+                <div class="min-w-0">
+                  <h4 class="text-lg font-bold text-gray-900">
+                    {{ widgetDetail === 'rss' ? 'RSS 阅读器' : '搜索框' }}
+                  </h4>
+                  <p class="mt-1 text-xs text-gray-400">
+                    {{
+                      widgetDetail === 'rss'
+                        ? '订阅源、分类与阅读方式都在这里，改动即时保存。'
+                        : '搜索引擎的顺序、默认项与记忆行为都在这里。'
+                    }}
+                  </p>
+                </div>
               </div>
+
+              <div class="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl bg-gray-50 px-4 py-3">
+                <label class="flex items-center gap-2 text-xs font-medium text-gray-600">
+                  透明度
+                  <input
+                    type="range"
+                    min="0.1"
+                    max="1"
+                    step="0.05"
+                    :value="detailOpacity"
+                    class="h-1 w-32 cursor-pointer accent-blue-500"
+                    @input="setDetailOpacity"
+                  />
+                  <span class="w-9 tabular-nums text-gray-800">{{ Math.round(detailOpacity * 100) }}%</span>
+                </label>
+                <label class="flex items-center gap-2 text-xs font-medium text-gray-600">
+                  字体颜色
+                  <input
+                    type="color"
+                    :value="detailTextColor"
+                    class="h-6 w-6 cursor-pointer rounded border-0 p-0"
+                    @input="setDetailTextColor"
+                  />
+                  <span class="tabular-nums text-gray-500">{{ detailTextColor.toUpperCase() }}</span>
+                </label>
+                <button
+                  class="ml-auto text-xs text-gray-500 underline underline-offset-2 hover:text-gray-800"
+                  @click="resetDetailAppearance"
+                >
+                  重置外观
+                </button>
+              </div>
+
+              <RssSettings v-if="widgetDetail === 'rss'" embedded />
+              <SearchSettings v-else-if="widgetDetail === 'search'" embedded />
             </div>
           </div>
 

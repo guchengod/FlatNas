@@ -338,8 +338,12 @@ export const useSyncStore = defineStore("sync", () => {
     if (typeof configStore.appConfig.widgetAreaRows !== "number") {
       configStore.appConfig.widgetAreaRows = typeof configStore.appConfig.widgetAreaSize === "number" ? configStore.appConfig.widgetAreaSize : 4;
     }
-    if (data.rssFeeds) rssFeeds.value = data.rssFeeds as RssFeed[];
-    if (data.rssCategories) rssCategories.value = data.rssCategories as RssCategory[];
+    // RSS 以“本地未保存优先”保护：本地还有未落库的订阅改动时，不被服务器旧数据盖回
+    const localRssDirty = saveStore.hasUnsavedChanges && !saveStore.isSaving;
+    if (!localRssDirty) {
+      if (Array.isArray(data.rssFeeds)) rssFeeds.value = data.rssFeeds as RssFeed[];
+      if (Array.isArray(data.rssCategories)) rssCategories.value = data.rssCategories as RssCategory[];
+    }
 
     // Update dual state tree role tracking
     activeStateRole = responseRole;

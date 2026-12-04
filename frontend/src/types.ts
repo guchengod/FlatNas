@@ -187,6 +187,7 @@ export interface AppConfig {
   autoUltrawide?: boolean;
   hideHeaderOnMobile?: boolean;
   locale?: string;
+  rssOpenInApp?: boolean;
 }
 
 export interface MCPConfig {
